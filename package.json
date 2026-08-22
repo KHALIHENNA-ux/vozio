@@ -7,16 +7,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "provision:vapi": "tsx --env-file=.env.local scripts/provision-vapi.ts"
+    "provision:vapi": "tsx --env-file=.env.local scripts/provision-vapi.ts",
+    "db:apply": "tsx --env-file=.env.local scripts/apply-sql.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
     "next": "16.3.1",
+    "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

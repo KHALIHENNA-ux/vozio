@@ -1,13 +1,13 @@
 -- Vozio Phase 1 — minimal schema
 -- merchants → agents → calls
 
-create table merchants (
+create table if not exists merchants (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   created_at timestamptz default now()
 );
 
-create table agents (
+create table if not exists agents (
   id uuid primary key default gen_random_uuid(),
   merchant_id uuid references merchants(id),
   name text not null,
@@ -18,7 +18,7 @@ create table agents (
   created_at timestamptz default now()
 );
 
-create table calls (
+create table if not exists calls (
   id uuid primary key default gen_random_uuid(),
   merchant_id uuid references merchants(id),
   agent_id uuid references agents(id),

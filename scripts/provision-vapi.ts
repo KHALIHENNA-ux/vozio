@@ -9,9 +9,11 @@
  * merchant) and builds the assistant config from it. Field names verified
  * against Vapi's OpenAPI spec (api.vapi.ai/api-json), Aug 2026.
  *
- * BYOK note: provider keys (Anthropic, Deepgram, ElevenLabs) cannot be set via
- * the public API — add them once in the Vapi dashboard under Provider Keys.
- * Vapi then uses YOUR keys for LLM/STT/TTS instead of charging pass-through.
+ * BYOK note: provider keys cannot be set via the public API — add them once in
+ * the Vapi dashboard under Provider Keys. Vapi then uses YOUR keys instead of
+ * charging pass-through. Anthropic + ElevenLabs keys are expected there.
+ * Deepgram is OPTIONAL: with no Deepgram key in the dashboard, Vapi's managed
+ * Deepgram is used (fine for testing; add your own key later for BYOK rates).
  */
 import { createClient } from "@supabase/supabase-js";
 import { requireEnv } from "../lib/env";
@@ -32,6 +34,33 @@ Be warm, brief, and human.`;
 
 // ElevenLabs "Sarah" — multilingual-capable default premade voice.
 const DEFAULT_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
+
+/**
+ * STT is the whole game for us (CLAUDE.md), so the transcriber is swappable via
+ * STT_PROVIDER to make the Deepgram-vs-Soniox benchmark a one-line re-provision.
+ *
+ * Deepgram nova-3 `language: "multi"` covers only en/es/fr/de/hi/ru/pt/ja/it/nl
+ * — Arabic is NOT in that set, so Darija audio gets forced into the nearest
+ * Romance language (observed live: Darija → "Buenas tardes"). Unusable for us
+ * until Deepgram adds Arabic to multi; `ar-MA` would fix Darija but lose the
+ * French/English code-switching our callers actually use.
+ */
+const TRANSCRIBERS = {
+  soniox: {
+    provider: "soniox",
+    model: "stt-rt-v5",
+    // Hint the three languages our callers actually mix. Open auto-detect ([])
+    // searched all 70+ languages and rendered live Darija as garbled English;
+    // constraining the set is what makes code-switching land on the right one.
+    // Vapi defaults languageHintsStrict=true, so this is a hard restriction.
+    languages: ["ar", "fr", "en"] as string[],
+  },
+  deepgram: {
+    provider: "deepgram",
+    model: "nova-3",
+    language: "multi",
+  },
+} as const;
 
 async function vapi(path: string, method: string, body?: unknown) {
   const res = await fetch(`${VAPI_BASE}${path}`, {
@@ -73,25 +102,36 @@ async function main() {
   const merchant = agent.merchants as unknown as { name: string } | null;
   const businessName = (merchant?.name ?? agent.name).replace(/\s*\(test\)$/, "");
 
-  const voiceId = agent.voice_id ?? process.env.ELEVENLABS_VOICE_ID ?? DEFAULT_VOICE_ID;
+  // Env wins over the stored voice so a voice can be A/B'd by editing .env.local
+  // and re-provisioning; the DB is updated to match below.
+  const voiceId = process.env.ELEVENLABS_VOICE_ID || agent.voice_id || DEFAULT_VOICE_ID;
+  // multilingual_v2 is slower than flash_v2_5 but materially better on non-English
+  // speech, which is the whole call for a Darija-first agent. Switch back to
+  // eleven_flash_v2_5 here if the added latency costs more than the quality gains.
+  const voiceModel = process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2";
+
+  const sttProvider = (process.env.STT_PROVIDER ?? "soniox") as keyof typeof TRANSCRIBERS;
+  const transcriber = TRANSCRIBERS[sttProvider];
+  if (!transcriber) {
+    throw new Error(
+      `Unknown STT_PROVIDER "${sttProvider}" — expected one of: ${Object.keys(TRANSCRIBERS).join(", ")}`
+    );
+  }
+  console.log(`Transcriber: ${transcriber.provider} (${transcriber.model})`);
 
   const secretHeaders = { "x-vapi-secret": webhookSecret };
 
   const assistantConfig = {
     name: `Vozio — ${agent.name}`,
     firstMessage: agent.disclosure_line ?? undefined,
-    transcriber: {
-      provider: "deepgram",
-      model: "nova-3",
-      // "multi" = automatic multilingual code-switching. Darija quality on
-      // Deepgram is unproven — benchmark vs Soniox before scaling (CLAUDE.md).
-      language: "multi",
-    },
+    transcriber,
     model: {
       provider: "anthropic",
       model: "claude-sonnet-5",
       temperature: 0.4,
-      maxTokens: 250,
+      // Phone replies are one or two sentences; a tight cap keeps a rambling
+      // completion from stretching time-to-first-word.
+      maxTokens: 150,
       messages: [{ role: "system", content: SYSTEM_PROMPT(businessName) }],
       tools: [
         {
@@ -114,7 +154,21 @@ async function main() {
     voice: {
       provider: "11labs",
       voiceId,
-      model: "eleven_flash_v2_5",
+      model: voiceModel,
+    },
+    // Callers were hanging up before replies landed (measured gaps: 1.3–3.5s),
+    // so bias both plans toward speed.
+    startSpeakingPlan: {
+      // Down from the 0.4 default — how long silence must last before we reply.
+      waitSeconds: 0.2,
+    },
+    stopSpeakingPlan: {
+      // 0 let any noise kill a reply mid-sentence on a live call — a confused
+      // caller talking over the agent lost the answer entirely. 2 words keeps
+      // real barge-in working without back-channel ("ah", "wah") cutting us off.
+      numWords: 2,
+      voiceSeconds: 0.2,
+      backoffSeconds: 1,
     },
     server: {
       url: `${backendBase}/api/webhooks/vapi`,
@@ -136,20 +190,45 @@ async function main() {
   }
 
   // Keep the DB canonical: persist the voice actually in use.
-  if (!agent.voice_id) {
+  if (agent.voice_id !== voiceId) {
     await supabase.from("agents").update({ voice_id: voiceId }).eq("id", agent.id);
     console.log(`Saved voice_id ${voiceId} on agent ${agent.id}`);
   }
 
   if (withPhone) {
-    // Free Vapi numbers are US-only. For a Moroccan number later, import a
-    // Twilio/Telnyx number instead (Phase 2+ concern).
-    const phone = await vapi("/phone-number", "POST", {
-      provider: "vapi",
-      assistantId: assistant.id,
-      name: `Vozio — ${agent.name}`,
-    });
-    console.log(`Phone number created: ${phone.number ?? JSON.stringify(phone)}`);
+    // Free Vapi numbers are US-only, and the API requires an area code to pick
+    // from. For a Moroccan number later, import a Twilio/Telnyx number instead
+    // (Phase 2+ concern).
+    const areaCode = process.env.VAPI_NUMBER_AREA_CODE ?? "415";
+    const existingNumbers: Array<{ id: string; number?: string; assistantId?: string }> =
+      await vapi("/phone-number", "GET");
+    const mine = existingNumbers?.find((n) => n.assistantId === assistant.id);
+
+    if (mine) {
+      console.log(`Phone number already attached: ${mine.number ?? mine.id}`);
+    } else {
+      const buyNumber = (code: string) =>
+        vapi("/phone-number", "POST", {
+          provider: "vapi",
+          assistantId: assistant.id,
+          name: `Vozio — ${agent.name}`,
+          numberDesiredAreaCode: code,
+        });
+
+      let phone;
+      try {
+        phone = await buyNumber(areaCode);
+      } catch (err) {
+        // Vapi's stock is US-only and rotates; on "not available" it hints at
+        // codes that are. Take the first hint rather than failing the run.
+        const hint = String(err).match(/Try one of ([\d, ]+)/)?.[1];
+        if (!hint) throw err;
+        const fallback = hint.split(",")[0].trim();
+        console.log(`Area code ${areaCode} unavailable — falling back to ${fallback}.`);
+        phone = await buyNumber(fallback);
+      }
+      console.log(`Phone number created: ${phone.number ?? JSON.stringify(phone)}`);
+    }
   } else {
     console.log(
       "No phone number created (pass --with-phone for a free US Vapi number, or attach one in the Vapi dashboard)."
@@ -157,7 +236,7 @@ async function main() {
   }
 
   console.log(
-    "\nReminder (BYOK): make sure your Anthropic, Deepgram, and ElevenLabs API keys are saved in the Vapi dashboard → Provider Keys."
+    `\nReminder (BYOK): Anthropic and ElevenLabs keys belong in the Vapi dashboard → Provider Keys. The ${transcriber.provider} key is optional — without one, Vapi's managed instance is used and billed as pass-through.`
   );
 }
 
