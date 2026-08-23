@@ -14,17 +14,26 @@ import { verifyVapiSecret } from "@/lib/vapi-auth";
 /** calls.status - how the call itself went. */
 function mapCallStatus(endedReason: string | undefined): string {
   if (!endedReason) return "completed";
-  if (
-    endedReason.includes("did-not-answer") ||
-    endedReason.includes("busy") ||
-    endedReason === "voicemail"
-  ) {
-    return "no-answer";
-  }
-  if (endedReason.includes("error") || endedReason.includes("failed")) {
-    return "failed";
-  }
+  // Exact matches, not substrings. Vapi has provider-fault reasons like
+  // "pipeline-error-eleven-labs-system-busy-and-requested-upgrade" that contain
+  // "busy" — matching loosely would file our own outage as an unreachable
+  // customer.
+  if (isCustomerUnreachable(endedReason)) return "no-answer";
+  if (isFault(endedReason)) return "failed";
   return "completed";
+}
+
+function isCustomerUnreachable(r: string): boolean {
+  return (
+    r === "voicemail" ||
+    r === "customer-did-not-answer" ||
+    r === "customer-busy" ||
+    r.includes("no-answer")
+  );
+}
+
+function isFault(r: string): boolean {
+  return r.includes("error") || r.includes("failed") || r.startsWith("pipeline-");
 }
 
 /**
@@ -40,11 +49,14 @@ function mapOrderFallback(endedReason: string | undefined): {
   if (r === "voicemail") {
     return { status: "no_answer", reason: "voicemail - hung up without leaving a message" };
   }
-  if (r.includes("did-not-answer") || r.includes("busy")) {
-    return { status: "no_answer", reason: r };
-  }
-  if (r.includes("error") || r.includes("failed") || r.startsWith("pipeline-")) {
+  // Fault check comes BEFORE the unreachable check would have mattered anyway,
+  // but both are exact now: a provider outage is our failure to fix, not a
+  // customer who could not be reached, and the merchant must not see it as one.
+  if (isFault(r)) {
     return { status: "failed", reason: r };
+  }
+  if (isCustomerUnreachable(r)) {
+    return { status: "no_answer", reason: r };
   }
   // The customer answered but the call ended before an outcome was recorded -
   // undecided, not declined.
