@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "provision:vapi": "tsx --env-file=.env.local scripts/provision-vapi.ts",
-    "db:apply": "tsx --env-file=.env.local scripts/apply-sql.ts"
+    "db:apply": "tsx --env-file=.env.local scripts/apply-sql.ts",
+    "test:inbound": "tsx --env-file=.env.local scripts/test-inbound-cod-confirm.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
