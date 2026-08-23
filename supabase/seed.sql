@@ -45,3 +45,43 @@ on conflict (id) do update set
   languages = excluded.languages,
   disclosure_line = excluded.disclosure_line,
   business_info = excluded.business_info;
+
+-- Phase 2 - cod_confirm flow config for the test agent.
+--
+-- The flow row is the whole "config-driven, toggleable" contract: enabled flips
+-- the service on for this agent, and config carries the tunables + the spoken
+-- disclosure. The system prompt itself lives in lib/flows/cod-confirm.ts (code,
+-- not data) so it is reviewable in diffs.
+--
+-- disclosure_lines are pure-ASCII \uXXXX escapes, decoded by Postgres when the
+-- jsonb is parsed. Same reason as disclosure_line above: raw RTL text reorders
+-- when pasted through a browser and corrupts the file.
+--
+-- Outbound differs from inbound on language: nobody has spoken yet, so there is
+-- no first utterance to detect from. language_hint on the order picks the
+-- opening language (default_language when absent); the agent switches from the
+-- customer's first reply onward.
+insert into flows (id, agent_id, type, enabled, config) values (
+  '00000000-0000-0000-0000-000000000003',
+  '00000000-0000-0000-0000-000000000002',
+  'cod_confirm',
+  true,
+  $${      "default_language": "ar",
+      "max_attempts": 3,
+      "timezone": "Africa/Casablanca",
+      "calling_hours": {
+            "start": "09:00",
+            "end": "20:00"
+      },
+      "max_duration_seconds": 180,
+      "disclosure_lines": {
+            "ar": "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645\u060C \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F \u0635\u0648\u062A\u064A \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0643\u0646\u0639\u064A\u0637 \u0644\u064A\u0643 \u0645\u0646 \u0639\u0646\u062F {{merchant_name}} \u0628\u062E\u0635\u0648\u0635 \u0627\u0644\u0637\u0644\u0628\u064A\u0629 \u062F\u064A\u0627\u0644\u0643. \u0647\u0627\u062F \u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0645\u0633\u062C\u0644\u0629. \u0648\u0627\u0634 \u0639\u0646\u062F\u0643 \u0634\u064A \u062F\u0642\u064A\u0642\u0629\u061F",
+            "fr": "Bonjour, je suis un assistant vocal \u00E0 intelligence artificielle qui vous appelle de la part de {{merchant_name}} au sujet de votre commande. Cet appel est enregistr\u00E9. Avez-vous un instant ?",
+            "en": "Hello, this is an AI voice assistant calling on behalf of {{merchant_name}} about your order. This call is recorded. Do you have a moment?"
+      }
+}$$::jsonb
+)
+on conflict (agent_id, type) do update set
+  enabled = excluded.enabled,
+  config = excluded.config,
+  updated_at = now();
