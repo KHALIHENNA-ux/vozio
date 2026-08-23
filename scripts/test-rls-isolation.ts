@@ -19,6 +19,7 @@
  * Usage: npm run test:rls
  */
 import { Client } from "pg";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { requireEnv } from "../lib/env";
 
 const SUPABASE_URL = requireEnv("SUPABASE_URL").replace(/\/$/, "");
@@ -306,6 +307,57 @@ async function main() {
       ),
       2
     );
+    // ------------------------- the real path: publishable key over PostgREST
+    //
+    // Everything above proves the POLICIES. This proves the path a browser
+    // actually takes: publishable key + a signed-in user's JWT through
+    // PostgREST. A policy that is correct but unreachable through the API - or
+    // reachable without the policy applying - would pass every test above.
+    console.log("\n=== end-to-end: publishable key over PostgREST ===");
+    const anonUrl = requireEnv("NEXT_PUBLIC_SUPABASE_URL");
+    const anonKey = requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    check("publishable key is not the service-role key", anonKey === SERVICE_KEY, false);
+
+    const signedOut = createSupabaseClient(anonUrl, anonKey);
+    const anonRead = await signedOut.from("orders_sync").select("id");
+    check("signed-out client reads 0 orders", anonRead.data?.length ?? 0, 0);
+    check("signed-out client is refused", anonRead.error !== null, true);
+
+    const clientA = createSupabaseClient(anonUrl, anonKey);
+    const signIn = await clientA.auth.signInWithPassword({
+      email: emails.a,
+      password: `Test!${stamp}aA1`,
+    });
+    check("merchant A can sign in", signIn.error === null, true);
+    check("session carries A's user id", signIn.data.user?.id, users.a);
+
+    const ordersViaApi = await clientA.from("orders_sync").select("id, merchant_id, customer_phone");
+    const foreign = (ordersViaApi.data ?? []).filter((o) => o.merchant_id !== MERCHANT_A);
+    check("A's API read returns only A's orders", foreign.length, 0);
+    check("A's API read returns something (policy is not just denying all)", (ordersViaApi.data ?? []).length > 0, true);
+
+    const bByIdApi = await clientA.from("orders_sync").select("id").eq("id", orderB);
+    check("A cannot fetch B's order by id over the API", bByIdApi.data?.length ?? 0, 0);
+
+    const bPhoneApi = await clientA.from("orders_sync").select("id").eq("customer_phone", "+212611111111");
+    check("A cannot find B's customer by phone over the API", bPhoneApi.data?.length ?? 0, 0);
+
+    const callsApi = await clientA.from("calls").select("id, merchant_id");
+    check(
+      "A's API call log contains no other merchant's calls",
+      (callsApi.data ?? []).filter((c) => c.merchant_id !== MERCHANT_A).length,
+      0
+    );
+
+    const delApi = await clientA.from("orders_sync").delete().eq("id", orderA).select("id");
+    check("A cannot delete over the API", (delApi.data?.length ?? 0) === 0, true);
+    check(
+      "A's order survived the API delete attempt",
+      Number((await client.query(`select count(*)::int as n from orders_sync where id = $1`, [orderA])).rows[0].n),
+      1
+    );
+
+    await clientA.auth.signOut();
   } finally {
     // ------------------------------------------------------------- cleanup
     console.log("\n=== cleanup ===");
