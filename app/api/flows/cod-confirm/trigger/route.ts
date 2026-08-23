@@ -75,8 +75,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // dry_run builds everything and writes nothing, so the exact disclosure and
-  // prompt that would be spoken can be reviewed without dialling a human.
+  // dry_run previews the call without writing or dialling, so the exact
+  // disclosure and prompt that would be spoken can be reviewed safely.
   const dryRun = body.dry_run === true;
 
   const agentId = body.agent_id ?? process.env.VOZIO_AGENT_ID;
@@ -160,6 +160,39 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
+    // Preview before any write. This branch sits ahead of the upsert on
+    // purpose: a dry run must not create an order row, or reviewing the wording
+    // would leave phantom 'pending' orders behind in the merchant's queue.
+    if (dryRun) {
+      const preview = buildAssistantOverrides({
+        order: {
+          id: "dry-run-no-order-created",
+          external_order_id: externalId,
+          customer_name: input.customer_name ?? null,
+          items: input.items ?? [],
+          total_amount: input.total_amount ?? null,
+          currency: input.currency ?? "MAD",
+          language_hint: input.language_hint ?? null,
+        },
+        merchantName,
+        agentId: agent.id,
+        merchantId: agent.merchant_id,
+        config,
+        backendBase,
+        webhookSecret,
+      });
+      results.push({
+        external_order_id: externalId,
+        status: "dry_run",
+        wrote_to_database: false,
+        would_dial: phone,
+        first_message: preview.firstMessage,
+        system_prompt: preview.model.messages[0].content,
+        max_duration_seconds: preview.maxDurationSeconds,
+      });
+      continue;
+    }
+
     // Idempotent on (merchant_id, external_order_id). status and attempts are
     // deliberately absent: re-sending an order refreshes its details but must
     // never reset a decision already recorded, or hand back a spent retry.
@@ -218,19 +251,6 @@ export async function POST(request: NextRequest) {
       backendBase,
       webhookSecret,
     });
-
-    if (dryRun) {
-      results.push({
-        external_order_id: externalId,
-        order_id: order.id,
-        status: "dry_run",
-        would_dial: phone,
-        first_message: overrides.firstMessage,
-        system_prompt: overrides.model.messages[0].content,
-        max_duration_seconds: overrides.maxDurationSeconds,
-      });
-      continue;
-    }
 
     // Atomic claim. Two concurrent triggers both read 'pending', but Postgres
     // re-checks this WHERE clause after the first commits, so the second
