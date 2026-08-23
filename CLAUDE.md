@@ -26,7 +26,7 @@ code focuses on backend logic, tools, integrations, and dashboards.
 |---|---|---|
 | Voice orchestration + telephony | Vapi | BYOK for LLM/STT/TTS to avoid pass-through markup |
 | LLM (the brain) | Claude (Anthropic API) | Sonnet for latency/cost balance; tool-calling into our backend |
-| STT | Deepgram (benchmark vs Soniox) | Soniox strongest on darija+french+english code-switching |
+| STT | Soniox (`STT_PROVIDER` switches to Deepgram) | Deepgram nova-3 `multi` excludes Arabic — it mistranscribed live Darija as Spanish/Portuguese. Soniox auto-detects and code-switches |
 | TTS | ElevenLabs Flash v2.5 | ~75ms latency, 32+ languages incl. Arabic/French |
 | Backend | Next.js API routes on Netlify | Hosts tools Vapi calls + config API + webhooks |
 | Database + auth | Supabase | Merchants, agents, flows, call logs, transcripts, order sync |
