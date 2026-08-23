@@ -105,10 +105,11 @@ async function main() {
   // Env wins over the stored voice so a voice can be A/B'd by editing .env.local
   // and re-provisioning; the DB is updated to match below.
   const voiceId = process.env.ELEVENLABS_VOICE_ID || agent.voice_id || DEFAULT_VOICE_ID;
-  // multilingual_v2 is slower than flash_v2_5 but materially better on non-English
-  // speech, which is the whole call for a Darija-first agent. Switch back to
-  // eleven_flash_v2_5 here if the added latency costs more than the quality gains.
-  const voiceModel = process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2";
+  // flash_v2_5 is the measured winner and therefore the default: multilingual_v2
+  // sounds better on Arabic but produced 5.4-14.3s reply gaps live vs 2.5-3.9s,
+  // and callers hung up. The default must match what shipped, or an environment
+  // without ELEVENLABS_MODEL set (Netlify) silently regresses to the slow voice.
+  const voiceModel = process.env.ELEVENLABS_MODEL ?? "eleven_flash_v2_5";
 
   const sttProvider = (process.env.STT_PROVIDER ?? "soniox") as keyof typeof TRANSCRIBERS;
   const transcriber = TRANSCRIBERS[sttProvider];

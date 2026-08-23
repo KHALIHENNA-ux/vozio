@@ -1,11 +1,11 @@
 /**
- * Applies the Phase 1 schema + seed directly to Postgres, then reads back the
- * seeded agent so the stored disclosure_line/business_info can be verified.
+ * Applies every migration + the seed directly to Postgres, then reads back what
+ * was stored so the non-ASCII disclosure text can be eyeballed.
  *
  * Usage: npm run db:apply   (reads DATABASE_URL from .env.local)
- * Both SQL files are idempotent, so re-running is safe.
+ * All SQL files are idempotent, so re-running is safe.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "pg";
 import { requireEnv } from "../lib/env";
@@ -19,10 +19,14 @@ async function main() {
   await client.connect();
 
   try {
-    for (const file of [
-      join("supabase", "migrations", "0001_phase1_schema.sql"),
-      join("supabase", "seed.sql"),
-    ]) {
+    // Every migration in filename order, then the seed. Globbing rather than
+    // listing means a new migration is picked up by adding the file.
+    const migrations = readdirSync(join("supabase", "migrations"))
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .map((f) => join("supabase", "migrations", f));
+
+    for (const file of [...migrations, join("supabase", "seed.sql")]) {
       const sql = readFileSync(file, "utf8");
       await client.query(sql);
       console.log(`applied: ${file}`);
@@ -41,6 +45,22 @@ async function main() {
         .map((c: string) => c + "=U+" + c.codePointAt(0)!.toString(16).toUpperCase())
         .join(" "));
     console.log("business_info:", JSON.stringify(rows[0].business_info, null, 2));
+
+    const { rows: flows } = await client.query(
+      `select type, enabled, config
+         from flows
+        where agent_id = '00000000-0000-0000-0000-000000000002'
+        order by type`
+    );
+    for (const flow of flows) {
+      console.log(`\n--- flow: ${flow.type} (enabled=${flow.enabled}) ---`);
+      // Printed so the \uXXXX escapes can be confirmed to have decoded into real
+      // Darija/French, not mojibake, before a customer ever hears them spoken.
+      const lines: Record<string, string> = flow.config?.disclosure_lines ?? {};
+      for (const [lang, line] of Object.entries(lines)) {
+        console.log(`  ${lang}: ${line}`);
+      }
+    }
   } finally {
     await client.end();
   }
