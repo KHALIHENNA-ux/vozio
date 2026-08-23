@@ -9,9 +9,11 @@
     "lint": "eslint",
     "provision:vapi": "tsx --env-file=.env.local scripts/provision-vapi.ts",
     "db:apply": "tsx --env-file=.env.local scripts/apply-sql.ts",
-    "test:inbound": "tsx --env-file=.env.local scripts/test-inbound-cod-confirm.ts"
+    "test:inbound": "tsx --env-file=.env.local scripts/test-inbound-cod-confirm.ts",
+    "test:rls": "tsx --env-file=.env.local scripts/test-rls-isolation.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.3",
     "next": "16.3.1",
     "pg": "^8.23.0",

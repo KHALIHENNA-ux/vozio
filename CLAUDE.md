@@ -47,11 +47,21 @@ Both frontends talk to the same backend. Different face, one brain.
 
 ## Build order
 
-1. **Phase 1 — Engine.** One inbound call end-to-end: Vapi number → Claude →
-   one tool → TTS reply → logged in Supabase. Latency < ~800ms round-trip.
-2. **Phase 2 — Services.** Add flows one by one, config-driven, toggleable per agent.
-3. **Phase 3 — Integration + frontends.** Shopify app + web dashboard, same backend.
-4. **Phase 4 — Billing + polish.** Plans, minute bundles, usage metering, onboarding.
+1. **Phase 1 — Engine.** ✅ Done. One inbound call end-to-end: Vapi number →
+   Claude → one tool → TTS reply → logged in Supabase.
+2. **Phase 2 — Services.** ✅ `cod_confirm` done and verified. Add remaining
+   flows one by one, config-driven, toggleable per agent.
+3. **Phase 3 — Integration + frontends.** Shopify app + web dashboard, same
+   backend. **Web dashboard first; correctness and security only.**
+4. **Phase 3.5 — Design Pass.** A bold, electric, modern redesign of the landing
+   page and the entire dashboard. This is a dedicated phase precisely so Phase 3
+   does not spend time on looks.
+5. **Phase 4 — Billing + polish.** Plans, minute bundles, usage metering, onboarding.
+
+**Styling rule for Phase 3:** plain CSS Modules, functional and unstyled-ish.
+Do NOT invest in visual polish — Phase 3.5 replaces all of it. Every hour spent
+on appearance before 3.5 is an hour thrown away. Priority is correctness and
+security.
 
 ## Non-negotiables
 
