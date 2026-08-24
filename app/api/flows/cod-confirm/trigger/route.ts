@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyVapiSecret } from "@/lib/vapi-auth";
-import { vapiFetch, resolvePhoneNumberId } from "@/lib/vapi";
+import { resolvePhoneNumberId } from "@/lib/vapi";
+import { buildAssistantOverrides, type OrderItem } from "@/lib/flows/cod-confirm";
 import {
-  buildAssistantOverrides,
-  withDefaults,
-  type CodConfirmConfig,
-  type OrderItem,
-} from "@/lib/flows/cod-confirm";
+  isWithinCallingHours,
+  loadCodConfirmContext,
+  placeCodConfirmCall,
+} from "@/lib/flows/cod-confirm-runner";
 
 /**
  * Manual / API trigger for the cod_confirm flow.
@@ -31,26 +31,9 @@ type OrderInput = {
   currency?: string;
 };
 
-// Statuses a call may be placed from. 'calling' is excluded so a live call is
-// never dialled twice; confirmed/cancelled are excluded so a decided order is
-// never re-asked. callback_requested is diallable because the customer asked to
-// be called back, and failed because the customer was never reached at all -
-// the attempt cap is what stops either from looping.
-const DIALLABLE = ["pending", "no_answer", "callback_requested", "failed"];
-
-function isWithinCallingHours(config: CodConfirmConfig) {
-  // hourCycle h23 rather than hour12:false: the latter renders midnight as
-  // "24:00" in some ICU builds, which would compare above any end time.
-  const localTime = new Intl.DateTimeFormat("en-GB", {
-    timeZone: config.timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date());
-  const { start, end } = config.calling_hours;
-  // Zero-padded HH:MM compares correctly as a string.
-  return { ok: localTime >= start && localTime < end, localTime };
-}
+// DIALLABLE, the calling-window check, the attempt cap and the atomic claim now
+// live in lib/flows/cod-confirm-runner.ts, shared with the dashboard's Call
+// button. This route's request and response shapes are unchanged.
 
 export async function POST(request: NextRequest) {
   if (!verifyVapiSecret(request)) {
@@ -86,32 +69,12 @@ export async function POST(request: NextRequest) {
 
   const supabase = supabaseAdmin();
 
-  const { data: agent, error: agentError } = await supabase
-    .from("agents")
-    .select("id, merchant_id, name, merchants(name)")
-    .eq("id", agentId)
-    .maybeSingle();
-  if (agentError || !agent) {
-    return Response.json({ error: `unknown agent ${agentId}` }, { status: 404 });
+  const loaded = await loadCodConfirmContext(supabase, agentId);
+  if ("failure" in loaded) {
+    return Response.json(loaded.failure.body, { status: loaded.failure.status });
   }
-  const merchant = agent.merchants as unknown as { name: string } | null;
-  const merchantName = (merchant?.name ?? agent.name).replace(/\s*\(test\)$/, "");
-
-  // The toggle. A disabled or absent flow row means this service is not sold to
-  // this agent, so nothing is dialled.
-  const { data: flow } = await supabase
-    .from("flows")
-    .select("enabled, config")
-    .eq("agent_id", agentId)
-    .eq("type", "cod_confirm")
-    .maybeSingle();
-  if (!flow?.enabled) {
-    return Response.json(
-      { error: `cod_confirm is not enabled for agent ${agentId}` },
-      { status: 409 }
-    );
-  }
-  const config = withDefaults(flow.config as Partial<CodConfirmConfig>);
+  const ctx = loaded.ctx;
+  const { config, merchantName } = ctx;
 
   const hours = isWithinCallingHours(config);
   if (!hours.ok && !dryRun) {
@@ -127,17 +90,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const backendBase = (process.env.BACKEND_BASE_URL ?? "").replace(/\/$/, "");
-  const webhookSecret = process.env.VAPI_WEBHOOK_SECRET;
-  const assistantId = process.env.VAPI_ASSISTANT_ID;
-  if (!backendBase || !webhookSecret || !assistantId) {
-    return Response.json(
-      { error: "BACKEND_BASE_URL, VAPI_WEBHOOK_SECRET and VAPI_ASSISTANT_ID must all be set" },
-      { status: 500 }
-    );
-  }
-
-  const phoneNumberId = dryRun ? null : await resolvePhoneNumberId(assistantId);
+  // Resolved once for the whole batch rather than per order, as before.
+  ctx.phoneNumberId = dryRun ? null : await resolvePhoneNumberId(ctx.assistantId);
 
   const results = [];
   for (const input of inputs) {
@@ -175,11 +129,11 @@ export async function POST(request: NextRequest) {
           language_hint: input.language_hint ?? null,
         },
         merchantName,
-        agentId: agent.id,
-        merchantId: agent.merchant_id,
+        agentId: ctx.agentId,
+        merchantId: ctx.merchantId,
         config,
-        backendBase,
-        webhookSecret,
+        backendBase: ctx.backendBase,
+        webhookSecret: ctx.webhookSecret,
       });
       results.push({
         external_order_id: externalId,
@@ -200,7 +154,7 @@ export async function POST(request: NextRequest) {
       .from("orders_sync")
       .upsert(
         {
-          merchant_id: agent.merchant_id,
+          merchant_id: ctx.merchantId,
           external_order_id: externalId,
           customer_name: input.customer_name ?? null,
           customer_phone: phone,
@@ -223,98 +177,11 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    if (!DIALLABLE.includes(order.status)) {
-      results.push({
-        external_order_id: externalId,
-        order_id: order.id,
-        status: "skipped",
-        reason: `order is already ${order.status}`,
-      });
-      continue;
-    }
-    if (order.attempts >= config.max_attempts) {
-      results.push({
-        external_order_id: externalId,
-        order_id: order.id,
-        status: "skipped",
-        reason: `attempt cap reached (${order.attempts}/${config.max_attempts})`,
-      });
-      continue;
-    }
-
-    const overrides = buildAssistantOverrides({
-      order,
-      merchantName,
-      agentId: agent.id,
-      merchantId: agent.merchant_id,
-      config,
-      backendBase,
-      webhookSecret,
-    });
-
-    // Atomic claim. Two concurrent triggers both read 'pending', but Postgres
-    // re-checks this WHERE clause after the first commits, so the second
-    // matches zero rows and the customer is never called twice.
-    const { data: claimed } = await supabase
-      .from("orders_sync")
-      .update({
-        status: "calling",
-        attempts: order.attempts + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", order.id)
-      .in("status", DIALLABLE)
-      .select()
-      .maybeSingle();
-    if (!claimed) {
-      results.push({
-        external_order_id: externalId,
-        order_id: order.id,
-        status: "skipped",
-        reason: "another trigger claimed this order first",
-      });
-      continue;
-    }
-
-    try {
-      const call = await vapiFetch<{ id: string }>("/call", "POST", {
-        assistantId,
-        phoneNumberId,
-        customer: { number: phone, name: input.customer_name ?? undefined },
-        assistantOverrides: overrides,
-      });
-      await supabase
-        .from("orders_sync")
-        .update({ last_vapi_call_id: call.id, updated_at: new Date().toISOString() })
-        .eq("id", order.id);
-      results.push({
-        external_order_id: externalId,
-        order_id: order.id,
-        status: "calling",
-        vapi_call_id: call.id,
-        attempt: claimed.attempts,
-      });
-    } catch (err) {
-      // The call never happened, so this must not burn a retry: release the
-      // claim back to the status it was dialled from and give the attempt back.
-      await supabase
-        .from("orders_sync")
-        .update({
-          status: order.status,
-          attempts: order.attempts,
-          outcome_reason: `dial failed: ${String(err).slice(0, 200)}`,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", order.id)
-        .eq("status", "calling");
-      console.error("cod_confirm dial failed", externalId, err);
-      results.push({
-        external_order_id: externalId,
-        order_id: order.id,
-        status: "error",
-        error: String(err).slice(0, 300),
-      });
-    }
+    // Diallability, the attempt cap, the atomic claim, the dial and the
+    // release-on-failure all live in the shared runner, so this route and the
+    // dashboard's Call button cannot drift apart on the rules that decide
+    // whether a real customer's phone rings.
+    results.push(await placeCodConfirmCall(supabase, order, ctx));
   }
 
   return Response.json({ agent_id: agentId, dry_run: dryRun, results });

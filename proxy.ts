@@ -12,6 +12,11 @@ import { createServerClient } from "@supabase/ssr";
  * the shared secret and carry no user session - putting them behind an auth
  * redirect would silently break every webhook and tool callback mid-call.
  */
+// Signed-in-only areas. /api is absent on purpose - it is excluded from the
+// matcher below, and those routes authenticate themselves (the Vapi secret for
+// machine callers, the session for /api/orders and /api/recordings).
+const PROTECTED = ["/dashboard", "/orders"];
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -45,7 +50,7 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
 
-  if (!user && path.startsWith("/dashboard")) {
+  if (!user && PROTECTED.some((prefix) => path.startsWith(prefix))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

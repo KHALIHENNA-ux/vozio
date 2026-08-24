@@ -1,0 +1,122 @@
+/* Deliberately plain, like the dashboard. Phase 3.5 replaces all of this. */
+.wrap {
+  max-width: 72rem;
+  margin: 2rem auto;
+  padding: 0 1rem 4rem;
+  font-family: system-ui, sans-serif;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+.title { font-size: 1.25rem; margin: 0; }
+.sub { color: #666; font-size: 0.8125rem; margin: 0.25rem 0 0; }
+.h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+.section { margin-top: 1.5rem; }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.75rem 0 1rem;
+}
+.badge {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  padding: 0.1875rem 0.625rem;
+  font-size: 0.8125rem;
+  color: inherit;
+}
+/* no_answer and callback_requested: the recoverable ones. */
+.badgeHot { border-color: #c60; color: #c60; }
+.badgeOn { background: #333; border-color: #333; color: #fff; }
+.count { font-variant-numeric: tabular-nums; opacity: 0.7; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.table th, .table td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid #eee;
+  vertical-align: top;
+}
+.table th { color: #666; font-weight: 600; }
+.hot td:first-child { border-left: 3px solid #c60; padding-left: 0.5rem; }
+.actions { white-space: nowrap; }
+
+.dim { color: #666; font-size: 0.8125rem; }
+.empty { color: #666; font-size: 0.875rem; }
+.warn { color: #c60; }
+.error {
+  color: #c00;
+  font-size: 0.875rem;
+  border: 1px solid #f0c0c0;
+  padding: 0.5rem;
+  border-radius: 4px;
+}
+.ok {
+  color: #060;
+  font-size: 0.875rem;
+  border: 1px solid #bcd8bc;
+  padding: 0.5rem;
+  border-radius: 4px;
+}
+.link { color: #06c; text-decoration: underline; font-size: 0.875rem; }
+
+.button {
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #333;
+  border-radius: 4px;
+  background: #333;
+  color: #fff;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.button:disabled {
+  background: #eee;
+  border-color: #ccc;
+  color: #888;
+  cursor: not-allowed;
+}
+
+.panel { margin-top: 1.5rem; border-top: 1px solid #eee; padding-top: 0.75rem; }
+.summary { cursor: pointer; font-size: 0.875rem; }
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-top: 0.75rem;
+}
+.inlineForm { display: flex; gap: 0.75rem; align-items: center; margin-top: 1rem; }
+.label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
+.input {
+  padding: 0.375rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  min-width: 12rem;
+}
+.hint { color: #666; font-size: 0.75rem; max-width: 44rem; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+.facts dt { color: #666; font-size: 0.75rem; }
+.facts dd { margin: 0.125rem 0 0; }
+
+.call { border: 1px solid #eee; border-radius: 4px; padding: 0.75rem; margin-bottom: 0.75rem; }
+.callHead { font-size: 0.875rem; margin: 0 0 0.5rem; }
+.audio { width: 100%; max-width: 32rem; margin-bottom: 0.5rem; }
+.transcript { font-size: 0.875rem; margin: 0.5rem 0 0 1rem; display: grid; gap: 0.25rem; }
+.pre { font-size: 0.8125rem; white-space: pre-wrap; margin-top: 0.5rem; }

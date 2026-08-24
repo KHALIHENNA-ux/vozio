@@ -13,7 +13,8 @@
     "test:rls": "tsx --env-file=.env.local scripts/test-rls-isolation.ts",
     "test:provisioning": "tsx --env-file=.env.local scripts/test-provisioning.ts",
     "confirm:user": "tsx --env-file=.env.local scripts/confirm-user.ts",
-    "create:user": "tsx --env-file=.env.local scripts/create-user.ts"
+    "create:user": "tsx --env-file=.env.local scripts/create-user.ts",
+    "test:orders": "tsx --env-file=.env.local scripts/test-orders-screen.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

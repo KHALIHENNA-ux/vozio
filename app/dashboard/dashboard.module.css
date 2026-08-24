@@ -35,3 +35,4 @@
   font-size: 0.875rem;
   padding: 0;
 }
+.headerActions { display: flex; gap: 1rem; align-items: center; }

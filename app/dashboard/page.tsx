@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { signOut } from "../(auth)/actions";
@@ -30,11 +31,16 @@ export default async function DashboardPage() {
       <main className={styles.wrap}>
         <h1 className={styles.title}>Setup failed</h1>
         <p className={styles.error}>{provisionError.message}</p>
-        <form action={signOut}>
-          <button className={styles.link} type="submit">
-            Sign out
-          </button>
-        </form>
+        <div className={styles.headerActions}>
+          <Link className={styles.link} href="/orders">
+            Orders
+          </Link>
+          <form action={signOut}>
+            <button className={styles.link} type="submit">
+              Sign out
+            </button>
+          </form>
+        </div>
       </main>
     );
   }
@@ -62,11 +68,16 @@ export default async function DashboardPage() {
             {user.email} · merchant {merchantId ? String(merchantId).slice(0, 8) : "?"}
           </p>
         </div>
-        <form action={signOut}>
-          <button className={styles.link} type="submit">
-            Sign out
-          </button>
-        </form>
+        <div className={styles.headerActions}>
+          <Link className={styles.link} href="/orders">
+            Orders
+          </Link>
+          <form action={signOut}>
+            <button className={styles.link} type="submit">
+              Sign out
+            </button>
+          </form>
+        </div>
       </header>
 
       <section>

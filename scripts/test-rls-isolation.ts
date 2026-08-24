@@ -279,15 +279,63 @@ async function main() {
       1
     );
 
+    // ------------------------------------------------------- order history
+    // order_events is written by a trigger and readable but not writable, so
+    // the history a merchant reasons about cannot be edited or pruned by them.
+    console.log("\n=== order history (order_events) ===");
+    check(
+      "A sees history for its own order",
+      (await count(users.a, "order_events", `where order_id = '${orderA}'`)) >= 1,
+      true
+    );
+    check("A sees 0 of B's order history", await count(users.a, "order_events", `where order_id = '${orderB}'`), 0);
+    check(
+      "B sees history for its own order",
+      (await count(users.b, "order_events", `where order_id = '${orderB}'`)) >= 1,
+      true
+    );
+
+    const beforeChange = Number(
+      (await client.query(`select count(*)::int as n from order_events where order_id = $1`, [orderB])).rows[0].n
+    );
+    await client.query(`update orders_sync set status = 'no_answer' where id = $1`, [orderB]);
+    const afterChange = await client.query(
+      `select from_status, to_status, source from order_events where order_id = $1 order by created_at desc limit 1`,
+      [orderB]
+    );
+    check(
+      "a status change appends exactly one event",
+      Number((await client.query(`select count(*)::int as n from order_events where order_id = $1`, [orderB])).rows[0].n),
+      beforeChange + 1
+    );
+    check("the event records the transition it came from", afterChange.rows[0].from_status, "pending");
+    check("the event records the status it moved to", afterChange.rows[0].to_status, "no_answer");
+    check("the event records who made the change", Boolean(afterChange.rows[0].source), true);
+    // Restore, so the assertions further down still describe B's fixture.
+    await client.query(`update orders_sync set status = 'pending' where id = $1`, [orderB]);
+
+    await checkDenied("A inserting order history is refused (trigger-written only)", () =>
+      asUser(users.a, `insert into order_events (order_id, merchant_id, to_status, source) values ($1,$2,'confirmed','forged')`, [
+        orderA,
+        MERCHANT_A,
+      ])
+    );
+    await checkDenied("A editing its own order history is refused", () =>
+      asUser(users.a, `update order_events set to_status = 'confirmed' where order_id = $1`, [orderA])
+    );
+    await checkDenied("A deleting its own order history is refused", () =>
+      asUser(users.a, `delete from order_events where order_id = $1`, [orderA])
+    );
+
     // ----------------------------------------------------------- orphan user
     console.log("\n=== a logged-in user with no merchant membership ===");
-    for (const table of ["merchants", "agents", "flows", "orders_sync", "calls"]) {
+    for (const table of ["merchants", "agents", "flows", "orders_sync", "calls", "order_events"]) {
       check(`orphan sees 0 rows in ${table}`, await count(users.orphan, table), 0);
     }
 
     // ------------------------------------------------------------ anon role
     console.log("\n=== anonymous (not logged in) ===");
-    for (const table of ["merchants", "orders_sync", "calls"]) {
+    for (const table of ["merchants", "orders_sync", "calls", "order_events"]) {
       await checkDenied(`anon cannot select from ${table}`, () => asRole("anon", `select * from ${table}`));
     }
 
