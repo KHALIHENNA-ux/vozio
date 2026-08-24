@@ -12,7 +12,8 @@
     "test:inbound": "tsx --env-file=.env.local scripts/test-inbound-cod-confirm.ts",
     "test:rls": "tsx --env-file=.env.local scripts/test-rls-isolation.ts",
     "test:provisioning": "tsx --env-file=.env.local scripts/test-provisioning.ts",
-    "confirm:user": "tsx --env-file=.env.local scripts/confirm-user.ts"
+    "confirm:user": "tsx --env-file=.env.local scripts/confirm-user.ts",
+    "create:user": "tsx --env-file=.env.local scripts/create-user.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
