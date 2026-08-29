@@ -1,0 +1,422 @@
+/* ==========================================================================
+   Vozio primitives
+   --------------------------------------------------------------------------
+   Shared, screen-agnostic building blocks: buttons, fields, cards, tables,
+   status badges, the app topbar. Import from any screen:
+
+       import ui from "@/app/ui.module.css";
+
+   Every value comes from a token in globals.css. A one-off belongs in the
+   screen's own module, not here.
+   ========================================================================== */
+
+/* --- Buttons ------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: 0.625rem 1.125rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: none;
+  font-family: var(--font-body);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    box-shadow var(--med) var(--ease),
+    transform var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+  transform: none;
+}
+
+/* The one glowing thing in any given view. */
+.btnPrimary {
+  background: var(--grad-brand);
+  color: var(--on-violet);
+  box-shadow: var(--glow-primary);
+}
+
+.btnGhost {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+/* Sits in a row of links without shouting. */
+.btnQuiet {
+  padding: 0.375rem 0.625rem;
+  background: none;
+  color: var(--muted);
+}
+
+.btnLg {
+  padding: 0.9rem 1.6rem;
+  font-size: var(--t-md);
+}
+
+.btnSm {
+  padding: 0.35rem 0.75rem;
+  font-size: var(--t-xs);
+}
+
+/* Fills its column - the submit button on a stacked form. */
+.btnBlock {
+  width: 100%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btnPrimary:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--violet-lift) 0%, #7b7df5 100%);
+    box-shadow: var(--glow-primary-lift);
+    transform: translateY(-1px);
+  }
+  .btnGhost:hover:not(:disabled) {
+    background: var(--surface-3);
+    border-color: var(--faint);
+  }
+  .btnQuiet:hover:not(:disabled) {
+    color: var(--text);
+  }
+}
+
+/* --- Links --------------------------------------------------------------- */
+
+.link {
+  color: var(--signal);
+  border-bottom: 1px solid rgba(167, 139, 250, 0.3);
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.link:hover {
+  color: var(--text);
+  border-bottom-color: var(--signal);
+}
+
+/* --- Fields -------------------------------------------------------------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--t-sm);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--med) var(--ease);
+}
+
+.input::placeholder {
+  color: var(--faint);
+}
+
+.input:hover {
+  border-color: var(--faint);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--violet);
+  box-shadow: var(--glow-soft);
+}
+
+/* Keyboard users get the halo as well as the violet edge. */
+.input:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--void),
+    0 0 0 4px var(--signal);
+}
+
+.hint {
+  font-size: var(--t-xs);
+  color: var(--faint);
+  line-height: 1.5;
+}
+
+/* --- Cards --------------------------------------------------------------- */
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.cardPad {
+  padding: var(--s5);
+}
+
+/* --- Tables -------------------------------------------------------------- */
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+}
+
+.table th {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table tbody tr {
+  transition: background var(--fast) var(--ease);
+}
+
+.table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+/* --- Status badges -------------------------------------------------------
+   Colour, a dot shape and a written label, always together, so the colour is
+   reinforcement and never the only signal. Rendered by
+   app/components/StatusBadge.tsx. */
+
+.badge {
+  --tone: var(--st-neutral);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid currentColor;
+  border-radius: var(--r-full);
+  background: currentColor;
+}
+
+/* Not settled yet: a hollow dot, so pending reads differently from confirmed
+   even with the colour taken away. */
+.dotHollow {
+  background: none;
+}
+
+/* In flight: a hollow dot breathing inside a halo. */
+.dotLive {
+  background: none;
+  animation: pulse 1.6s var(--ease) infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+.toneConfirmed { --tone: var(--st-confirmed); }
+.toneCancelled { --tone: var(--st-cancelled); }
+.toneNoAnswer  { --tone: var(--st-no-answer); }
+.toneCallback  { --tone: var(--st-callback); }
+.tonePending   { --tone: var(--st-pending); }
+.toneCalling   { --tone: var(--st-calling); }
+.toneFailed    { --tone: var(--st-failed); }
+.toneLive      { --tone: var(--st-confirmed); }
+.toneTesting   { --tone: var(--st-no-answer); }
+.tonePlanned   { --tone: var(--st-pending); }
+
+/* --- Messages ------------------------------------------------------------ */
+
+.alert {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-left-width: 3px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--t-sm);
+}
+
+.alertOk {
+  border-left-color: var(--st-confirmed);
+  color: var(--st-confirmed);
+}
+
+.alertError {
+  border-left-color: var(--st-cancelled);
+  color: var(--st-cancelled);
+}
+
+.alertNotice {
+  border-left-color: var(--signal);
+  color: var(--signal);
+}
+
+/* Nothing has broken, but something is stopping work from happening. */
+.alertWarn {
+  border-left-color: var(--st-no-answer);
+  color: var(--st-no-answer);
+}
+
+/* --- Brand and topbar ---------------------------------------------------- */
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+
+.brandMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 0.3em;
+  background: var(--grad-brand);
+  box-shadow: var(--glow-soft);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: 0.85rem clamp(1rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--void) 82%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.topbarActions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* Where you are in the product. The current page is marked with weight and a
+   violet underline as well as colour, and carries aria-current. */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  font-size: var(--t-sm);
+}
+
+.navLink {
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+
+.navLink:hover {
+  color: var(--text);
+}
+
+.navLinkOn {
+  border-bottom-color: var(--violet);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* --- Utilities ----------------------------------------------------------- */
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.925em;
+  letter-spacing: -0.01em;
+}
+
+.dim {
+  color: var(--faint);
+  font-size: var(--t-xs);
+  line-height: 1.5;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--signal);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

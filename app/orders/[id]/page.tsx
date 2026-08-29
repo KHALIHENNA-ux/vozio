@@ -3,6 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { describeItems, withDefaults, type CodConfirmConfig, type OrderItem } from "@/lib/flows/cod-confirm";
 import { isWithinCallingHours, undiallableReason } from "@/lib/flows/cod-confirm-runner";
+import AppBar from "../../components/AppBar";
+import StatusBadge from "../../components/StatusBadge";
+import ui from "../../ui.module.css";
 import { callOrder } from "../actions";
 import styles from "../orders.module.css";
 
@@ -90,157 +93,179 @@ export default async function OrderDetailPage({
   const items = describeItems((order.items ?? []) as OrderItem[]);
 
   return (
-    <main className={styles.wrap}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>{order.external_order_id}</h1>
-          <p className={styles.sub}>
-            {order.customer_name ?? "unknown customer"} · {order.customer_phone} ·{" "}
-            <strong>{order.status}</strong>
-          </p>
+    <div className={styles.shell}>
+      <AppBar current="orders" />
+
+      <main className={styles.wrap}>
+        <div className={styles.pageHead}>
+          <div>
+            <div className={styles.titleRow}>
+              <h1 className={styles.title}>{order.external_order_id}</h1>
+              <StatusBadge status={order.status} />
+            </div>
+            <p className={styles.sub}>
+              {order.customer_name ?? "unknown customer"} · {order.customer_phone}
+            </p>
+          </div>
+          <Link className={`${ui.btn} ${ui.btnGhost} ${ui.btnSm}`} href="/orders">
+            Back to orders
+          </Link>
         </div>
-        <Link className={styles.link} href="/orders">
-          Back to orders
-        </Link>
-      </header>
 
-      {ok ? <p className={styles.ok}>{ok}</p> : null}
-      {error ? <p className={styles.error}>{error}</p> : null}
-
-      <section className={styles.section}>
-        <dl className={styles.facts}>
-          <div>
-            <dt>Items</dt>
-            <dd>{items || "not listed"}</dd>
-          </div>
-          <div>
-            <dt>Amount due</dt>
-            <dd>{order.total_amount != null ? `${order.total_amount} ${order.currency}` : "not listed"}</dd>
-          </div>
-          <div>
-            <dt>Attempts</dt>
-            <dd>
-              {order.attempts}/{config.max_attempts}
-            </dd>
-          </div>
-          <div>
-            <dt>Opens in</dt>
-            <dd>{order.language_hint ?? `flow default (${config.default_language})`}</dd>
-          </div>
-          {order.confirmed_at ? (
-            <div>
-              <dt>Confirmed</dt>
-              <dd>{new Date(order.confirmed_at).toLocaleString()}</dd>
-            </div>
-          ) : null}
-          {order.outcome_reason ? (
-            <div>
-              <dt>Reason</dt>
-              <dd>{order.outcome_reason}</dd>
-            </div>
-          ) : null}
-          {order.callback_note ? (
-            <div>
-              <dt>Callback note</dt>
-              <dd>{order.callback_note}</dd>
-            </div>
-          ) : null}
-        </dl>
-
-        <form action={callOrder} className={styles.inlineForm}>
-          <input type="hidden" name="order_id" value={order.id} />
-          <input type="hidden" name="redirect_to" value={`/orders/${order.id}`} />
-          <button className={styles.button} type="submit" disabled={Boolean(blocked)}>
-            {order.attempts > 0 ? "Re-call customer" : "Call customer"}
-          </button>
-          {blocked ? <span className={styles.dim}>{blocked}</span> : null}
-        </form>
-      </section>
-
-      <section className={styles.section}>
-        <h2 className={styles.h2}>Status history</h2>
-        {events?.length ? (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Change</th>
-                <th>By</th>
-                <th>Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((event) => (
-                <tr key={event.id}>
-                  <td className={styles.dim}>{new Date(event.created_at).toLocaleString()}</td>
-                  <td>
-                    {event.from_status ? `${event.from_status} → ${event.to_status}` : event.to_status}
-                  </td>
-                  <td className={styles.dim}>{event.source}</td>
-                  <td className={styles.dim}>{event.note ?? "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className={styles.empty}>No history recorded yet.</p>
-        )}
-      </section>
-
-      <section className={styles.section}>
-        <h2 className={styles.h2}>Calls ({calls?.length ?? 0})</h2>
-        {calls?.length ? (
-          calls.map((call) => {
-            const transcript = (call.transcript ?? {}) as Transcript;
-            return (
-              <article key={call.id} className={styles.call}>
-                <p className={styles.callHead}>
-                  {new Date(call.created_at).toLocaleString()} · {call.status} ·{" "}
-                  {call.duration_sec != null ? `${call.duration_sec}s` : "duration unknown"}
-                  {transcript.ended_reason ? ` · ended: ${transcript.ended_reason}` : ""}
-                </p>
-
-                {call.recording_url ? (
-                  // Proxied through our own route so the provider URL never
-                  // reaches the browser - see app/api/recordings/[callId].
-                  <audio className={styles.audio} controls preload="none" src={`/api/recordings/${call.id}`} />
-                ) : (
-                  <p className={styles.dim}>No recording stored for this call.</p>
-                )}
-
-                {transcript.messages?.length || transcript.text ? (
-                  <details>
-                    <summary className={styles.summary}>Transcript</summary>
-                    {transcript.messages?.length ? (
-                      <ul className={styles.transcript}>
-                        {transcript.messages
-                          .filter((m) => (m.message ?? m.content ?? "").trim() !== "")
-                          .map((m, index) => (
-                            <li key={index}>
-                              <span className={styles.dim}>{speaker(m.role)}:</span>{" "}
-                              {m.message ?? m.content}
-                            </li>
-                          ))}
-                      </ul>
-                    ) : (
-                      <pre className={styles.pre}>{transcript.text}</pre>
-                    )}
-                  </details>
-                ) : (
-                  <p className={styles.dim}>No transcript stored for this call.</p>
-                )}
-              </article>
-            );
-          })
-        ) : (
-          <p className={styles.empty}>
-            No calls yet.{" "}
-            {order.last_vapi_call_id
-              ? `A call is in flight (Vapi id ${order.last_vapi_call_id}); it appears here when the end-of-call report arrives.`
-              : ""}
+        {ok ? <p className={`${ui.alert} ${ui.alertOk}`}>{ok}</p> : null}
+        {error ? (
+          <p className={`${ui.alert} ${ui.alertError}`} role="alert">
+            {error}
           </p>
-        )}
-      </section>
-    </main>
+        ) : null}
+
+        <section className={styles.section}>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Items</dt>
+              <dd>{items || "not listed"}</dd>
+            </div>
+            <div>
+              <dt>Amount due</dt>
+              <dd>{order.total_amount != null ? `${order.total_amount} ${order.currency}` : "not listed"}</dd>
+            </div>
+            <div>
+              <dt>Attempts</dt>
+              <dd>
+                {order.attempts}/{config.max_attempts}
+              </dd>
+            </div>
+            <div>
+              <dt>Opens in</dt>
+              <dd>{order.language_hint ?? `flow default (${config.default_language})`}</dd>
+            </div>
+            {order.confirmed_at ? (
+              <div>
+                <dt>Confirmed</dt>
+                <dd>{new Date(order.confirmed_at).toLocaleString()}</dd>
+              </div>
+            ) : null}
+            {order.outcome_reason ? (
+              <div>
+                <dt>Reason</dt>
+                <dd>{order.outcome_reason}</dd>
+              </div>
+            ) : null}
+            {order.callback_note ? (
+              <div>
+                <dt>Callback note</dt>
+                <dd>{order.callback_note}</dd>
+              </div>
+            ) : null}
+          </dl>
+
+          <form action={callOrder} className={styles.inlineForm}>
+            <input type="hidden" name="order_id" value={order.id} />
+            <input type="hidden" name="redirect_to" value={`/orders/${order.id}`} />
+            <button
+              className={`${ui.btn} ${ui.btnPrimary}`}
+              type="submit"
+              disabled={Boolean(blocked)}
+            >
+              {order.attempts > 0 ? "Re-call customer" : "Call customer"}
+            </button>
+            {blocked ? <span className={styles.blocked}>{blocked}</span> : null}
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.h2}>Status history</h2>
+          {events?.length ? (
+            <div className={ui.tableWrap}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Change</th>
+                    <th>By</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {events.map((event) => (
+                    <tr key={event.id}>
+                      <td className={styles.when}>{new Date(event.created_at).toLocaleString()}</td>
+                      <td className={styles.change}>
+                        {event.from_status ? `${event.from_status} → ${event.to_status}` : event.to_status}
+                      </td>
+                      <td className={ui.dim}>{event.source}</td>
+                      <td className={ui.dim}>{event.note ?? "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className={styles.empty}>No history recorded yet.</p>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.h2}>Calls ({calls?.length ?? 0})</h2>
+          {calls?.length ? (
+            calls.map((call) => {
+              const transcript = (call.transcript ?? {}) as Transcript;
+              return (
+                <article key={call.id} className={styles.call}>
+                  <p className={styles.callHead}>
+                    {new Date(call.created_at).toLocaleString()} · {call.status} ·{" "}
+                    {call.duration_sec != null ? `${call.duration_sec}s` : "duration unknown"}
+                    {transcript.ended_reason ? ` · ended: ${transcript.ended_reason}` : ""}
+                  </p>
+
+                  {call.recording_url ? (
+                    // Proxied through our own route so the provider URL never
+                    // reaches the browser - see app/api/recordings/[callId].
+                    <audio className={styles.audio} controls preload="none" src={`/api/recordings/${call.id}`} />
+                  ) : (
+                    <p className={ui.dim}>No recording stored for this call.</p>
+                  )}
+
+                  {transcript.messages?.length || transcript.text ? (
+                    <details className={styles.callDetails}>
+                      <summary className={styles.transcriptToggle}>Transcript</summary>
+                      {transcript.messages?.length ? (
+                        <ul className={styles.transcript}>
+                          {transcript.messages
+                            .filter((m) => (m.message ?? m.content ?? "").trim() !== "")
+                            .map((m, index) => {
+                              const who = speaker(m.role);
+                              return (
+                                <li
+                                  key={index}
+                                  className={who === "Agent" ? `${styles.turn} ${styles.turnAgent}` : styles.turn}
+                                >
+                                  <span className={styles.turnWho}>{who}</span>
+                                  <span>{m.message ?? m.content}</span>
+                                </li>
+                              );
+                            })}
+                        </ul>
+                      ) : (
+                        <pre className={styles.pre}>{transcript.text}</pre>
+                      )}
+                    </details>
+                  ) : (
+                    <p className={ui.dim}>No transcript stored for this call.</p>
+                  )}
+                </article>
+              );
+            })
+          ) : (
+            <p className={styles.empty}>
+              No calls yet.{" "}
+              {order.last_vapi_call_id
+                ? `A call is in flight (Vapi id ${order.last_vapi_call_id}); it appears here when the end-of-call report arrives.`
+                : ""}
+            </p>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

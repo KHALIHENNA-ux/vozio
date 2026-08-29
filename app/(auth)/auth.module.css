@@ -1,41 +1,75 @@
-/* Deliberately plain. Phase 3.5 replaces all of this. */
+/* ==========================================================================
+   Auth
+   --------------------------------------------------------------------------
+   One card on the dark ground. The form is the only thing on screen, so the
+   card carries the brand and nothing competes with the submit button.
+   ========================================================================== */
+
 .wrap {
-  max-width: 22rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
-  font-family: system-ui, sans-serif;
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: stretch;
+  gap: var(--s5);
+  width: min(100% - 2rem, 25rem);
+  margin: 0 auto;
+  padding: var(--s7) 0;
+  isolation: isolate;
 }
-.title { font-size: 1.25rem; margin-bottom: 0.25rem; }
-.sub { color: #666; font-size: 0.875rem; margin-bottom: 1.5rem; }
-.form { display: flex; flex-direction: column; gap: 0.75rem; }
-.label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem; }
-.input {
-  padding: 0.5rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  font-size: 1rem;
+
+/* The same bloom as the landing page, pulled in behind the card. */
+.aura {
+  position: absolute;
+  inset: -30vh -60vw auto;
+  height: 90vh;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(40vw 40vh at 50% 30%, rgba(124, 58, 237, 0.22), transparent 70%);
 }
-.button {
-  padding: 0.5rem;
-  border: 1px solid #333;
-  border-radius: 4px;
-  background: #333;
-  color: #fff;
-  font-size: 1rem;
-  cursor: pointer;
+
+.head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+  text-align: center;
 }
-.error {
-  padding: 0.5rem;
-  border: 1px solid #c00;
-  border-radius: 4px;
-  color: #c00;
-  font-size: 0.875rem;
+
+.title {
+  font-size: var(--t-2xl);
 }
-.notice {
-  padding: 0.5rem;
-  border: 1px solid #070;
-  border-radius: 4px;
-  color: #070;
-  font-size: 0.875rem;
+
+.sub {
+  font-size: var(--t-sm);
+  color: var(--muted);
 }
-.alt { margin-top: 1.5rem; font-size: 0.875rem; }
+
+.card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.alt {
+  position: relative;
+  z-index: 1;
+  font-size: var(--t-sm);
+  color: var(--muted);
+  text-align: center;
+}

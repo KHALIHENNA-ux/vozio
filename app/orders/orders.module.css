@@ -1,122 +1,427 @@
-/* Deliberately plain, like the dashboard. Phase 3.5 replaces all of this. */
-.wrap {
-  max-width: 72rem;
-  margin: 2rem auto;
-  padding: 0 1rem 4rem;
-  font-family: system-ui, sans-serif;
-}
-.header {
+/* ==========================================================================
+   Orders - the list and one order's detail
+   --------------------------------------------------------------------------
+   Both screens share this module, so a status looks the same whether you are
+   scanning the list or reading one order.
+   ========================================================================== */
+
+.shell {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  border-bottom: 1px solid #ddd;
-  padding-bottom: 1rem;
-  margin-bottom: 1rem;
+  flex: 1;
+  flex-direction: column;
 }
-.title { font-size: 1.25rem; margin: 0; }
-.sub { color: #666; font-size: 0.8125rem; margin: 0.25rem 0 0; }
-.h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
-.section { margin-top: 1.5rem; }
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  width: min(100% - 2rem, 78rem);
+  margin: 0 auto;
+  padding: var(--s6) 0 var(--s9);
+}
+
+/* --- Page head ----------------------------------------------------------- */
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding-bottom: var(--s5);
+  border-bottom: 1px solid var(--line);
+}
+
+.title {
+  font-size: var(--t-2xl);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.sub {
+  margin-top: var(--s2);
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+/* --- Filters -------------------------------------------------------------
+   Recoverable statuses come first: an unanswered COD order is a parcel about
+   to be refused at the door, and it goes cold within hours. */
 
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 0.75rem 0 1rem;
+  gap: var(--s2);
 }
-.badge {
+
+.filter {
   display: inline-flex;
-  gap: 0.375rem;
   align-items: center;
-  border: 1px solid #ccc;
-  border-radius: 999px;
-  padding: 0.1875rem 0.625rem;
-  font-size: 0.8125rem;
-  color: inherit;
+  gap: 0.5rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  font-size: var(--t-sm);
+  color: var(--muted);
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
-/* no_answer and callback_requested: the recoverable ones. */
-.badgeHot { border-color: #c60; color: #c60; }
-.badgeOn { background: #333; border-color: #333; color: #fff; }
-.count { font-variant-numeric: tabular-nums; opacity: 0.7; }
 
-.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.table th, .table td {
-  text-align: left;
-  padding: 0.5rem;
-  border-bottom: 1px solid #eee;
-  vertical-align: top;
+.filter:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
 }
-.table th { color: #666; font-weight: 600; }
-.hot td:first-child { border-left: 3px solid #c60; padding-left: 0.5rem; }
-.actions { white-space: nowrap; }
 
-.dim { color: #666; font-size: 0.8125rem; }
-.empty { color: #666; font-size: 0.875rem; }
-.warn { color: #c60; }
-.error {
-  color: #c00;
-  font-size: 0.875rem;
-  border: 1px solid #f0c0c0;
-  padding: 0.5rem;
-  border-radius: 4px;
+/* Declared before .filterOn so an active attention filter still reads as
+   selected rather than fighting it. */
+.filterHot {
+  border-color: color-mix(in srgb, var(--st-no-answer) 30%, transparent);
 }
-.ok {
-  color: #060;
-  font-size: 0.875rem;
-  border: 1px solid #bcd8bc;
-  padding: 0.5rem;
-  border-radius: 4px;
-}
-.link { color: #06c; text-decoration: underline; font-size: 0.875rem; }
 
-.button {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid #333;
-  border-radius: 4px;
-  background: #333;
-  color: #fff;
-  font-size: 0.875rem;
+.filterOn {
+  border-color: color-mix(in srgb, var(--violet) 55%, transparent);
+  background: color-mix(in srgb, var(--violet) 15%, var(--surface));
+  box-shadow: var(--glow-soft);
+  color: var(--text);
+}
+
+.count {
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  color: var(--faint);
+}
+
+.filterOn .count {
+  color: var(--text);
+}
+
+/* --- The list ------------------------------------------------------------ */
+
+.ref {
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  color: var(--signal);
+}
+
+.ref:hover {
+  color: var(--text);
+}
+
+.phone {
+  margin-top: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  color: var(--faint);
+}
+
+.amount {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.tries {
+  font-family: var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.when {
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.note {
+  margin-top: 0.3rem;
+  max-width: 22ch;
+  font-size: var(--t-xs);
+  color: var(--faint);
+  line-height: 1.45;
+}
+
+/* A row that wants attention carries a rail, not just a tint - the colour is
+   never the only signal. */
+.hot td:first-child {
+  box-shadow: inset 3px 0 0 var(--st-no-answer);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+
+/* --- Panels: add an order, import a CSV ---------------------------------- */
+
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: var(--s4) var(--s5);
   cursor: pointer;
-}
-.button:disabled {
-  background: #eee;
-  border-color: #ccc;
-  color: #888;
-  cursor: not-allowed;
+  font-family: var(--font-display);
+  font-size: var(--t-base);
+  font-weight: 700;
+  list-style: none;
+  transition: background var(--fast) var(--ease);
 }
 
-.panel { margin-top: 1.5rem; border-top: 1px solid #eee; padding-top: 0.75rem; }
-.summary { cursor: pointer; font-size: 0.875rem; }
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--signal);
+}
+
+.panel[open] .summary::before {
+  content: "\2212";
+}
+
+.summary:hover {
+  background: var(--surface-2);
+}
+
 .form {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: flex-end;
-  margin-top: 0.75rem;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: 0 var(--s5) var(--s5);
 }
-.inlineForm { display: flex; gap: 0.75rem; align-items: center; margin-top: 1rem; }
-.label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
-.input {
-  padding: 0.375rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  font-size: 0.875rem;
-  min-width: 12rem;
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--s4);
 }
-.hint { color: #666; font-size: 0.75rem; max-width: 44rem; }
+
+.formActions {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* The browser draws this control; only the button half is ours to style. */
+.file::file-selector-button {
+  margin-right: var(--s3);
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-xs);
+  cursor: pointer;
+}
+
+.file::file-selector-button:hover {
+  background: var(--surface-3);
+}
+
+/* --- Empty states -------------------------------------------------------- */
+
+.empty {
+  padding: var(--s6) var(--s5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  font-size: var(--t-sm);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* --- Order detail -------------------------------------------------------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.h2 {
+  font-size: var(--t-lg);
+}
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0.75rem;
-  font-size: 0.875rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--s5);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
-.facts dt { color: #666; font-size: 0.75rem; }
-.facts dd { margin: 0.125rem 0 0; }
 
-.call { border: 1px solid #eee; border-radius: 4px; padding: 0.75rem; margin-bottom: 0.75rem; }
-.callHead { font-size: 0.875rem; margin: 0 0 0.5rem; }
-.audio { width: 100%; max-width: 32rem; margin-bottom: 0.5rem; }
-.transcript { font-size: 0.875rem; margin: 0.5rem 0 0 1rem; display: grid; gap: 0.25rem; }
-.pre { font-size: 0.8125rem; white-space: pre-wrap; margin-top: 0.5rem; }
+.facts dt {
+  margin-bottom: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.facts dd {
+  font-size: var(--t-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.blocked {
+  max-width: 44ch;
+  font-size: var(--t-xs);
+  color: var(--faint);
+  line-height: 1.45;
+}
+
+.change {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+/* --- One call ------------------------------------------------------------ */
+
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.callHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+
+.audio {
+  width: 100%;
+  height: 2.5rem;
+  border-radius: var(--r-full);
+}
+
+/* The transcript toggle is a quiet disclosure inside a call card, not one of
+   the big panels on the list screen. */
+.transcriptToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal);
+}
+
+.transcriptToggle::-webkit-details-marker {
+  display: none;
+}
+
+.transcriptToggle::before {
+  content: "B8";
+  display: inline-block;
+  transition: transform var(--fast) var(--ease);
+}
+
+.callDetails[open] .transcriptToggle::before {
+  transform: rotate(90deg);
+}
+
+/* Speaker labels sit in the margin so the words themselves form a column you
+   can read straight down. */
+.transcript {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  list-style: none;
+  margin-top: var(--s3);
+  padding-left: 0;
+}
+
+.turn {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--s3);
+  font-size: var(--t-sm);
+  line-height: 1.65;
+}
+
+.turnWho {
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--faint);
+  padding-top: 0.2rem;
+}
+
+.turnAgent .turnWho {
+  color: var(--signal);
+}
+
+.pre {
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--void);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  line-height: 1.7;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 34rem) {
+  .turn {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+  .turnWho {
+    text-align: left;
+  }
+}

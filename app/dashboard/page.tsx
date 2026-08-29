@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
+import AppBar from "../components/AppBar";
+import StatusBadge from "../components/StatusBadge";
+import ui from "../ui.module.css";
 import { signOut } from "../(auth)/actions";
 import styles from "./dashboard.module.css";
 
@@ -28,20 +31,25 @@ export default async function DashboardPage() {
 
   if (provisionError) {
     return (
-      <main className={styles.wrap}>
-        <h1 className={styles.title}>Setup failed</h1>
-        <p className={styles.error}>{provisionError.message}</p>
-        <div className={styles.headerActions}>
-          <Link className={styles.link} href="/orders">
-            Orders
-          </Link>
+      <div className={styles.shell}>
+        <AppBar current="dashboard">
           <form action={signOut}>
-            <button className={styles.link} type="submit">
+            <button className={`${ui.btn} ${ui.btnGhost} ${ui.btnSm}`} type="submit">
               Sign out
             </button>
           </form>
-        </div>
-      </main>
+        </AppBar>
+
+        <main className={styles.failure}>
+          <h1 className={styles.title}>Setup failed</h1>
+          <p className={`${ui.alert} ${ui.alertError}`} role="alert">
+            {provisionError.message}
+          </p>
+          <p className={ui.hint}>
+            Your account exists but its merchant could not be built. Reloading retries it.
+          </p>
+        </main>
+      </div>
     );
   }
 
@@ -60,100 +68,120 @@ export default async function DashboardPage() {
   const merchant = merchants?.[0];
 
   return (
-    <main className={styles.wrap}>
-      <header className={styles.header}>
-        <div>
+    <div className={styles.shell}>
+      <AppBar current="dashboard">
+        <form action={signOut}>
+          <button className={`${ui.btn} ${ui.btnGhost} ${ui.btnSm}`} type="submit">
+            Sign out
+          </button>
+        </form>
+      </AppBar>
+
+      <main className={styles.wrap}>
+        <div className={styles.pageHead}>
           <h1 className={styles.title}>{merchant?.name ?? "No merchant"}</h1>
           <p className={styles.sub}>
-            {user.email} · merchant {merchantId ? String(merchantId).slice(0, 8) : "?"}
+            {user.email} · merchant{" "}
+            <span className={ui.mono}>{merchantId ? String(merchantId).slice(0, 8) : "?"}</span>
           </p>
         </div>
-        <div className={styles.headerActions}>
-          <Link className={styles.link} href="/orders">
-            Orders
-          </Link>
-          <form action={signOut}>
-            <button className={styles.link} type="submit">
-              Sign out
-            </button>
-          </form>
-        </div>
-      </header>
 
-      <section>
-        <h2 className={styles.h2}>Flows</h2>
-        {flows?.length ? (
-          <ul>
-            {flows.map((f) => (
-              <li key={f.type}>
-                {f.type}: <strong>{f.enabled ? "enabled" : "disabled"}</strong>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.empty}>No flows configured.</p>
-        )}
-      </section>
-
-      <section>
-        <h2 className={styles.h2}>Orders ({orders?.length ?? 0})</h2>
-        {orders?.length ? (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Customer</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Attempts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>{o.external_order_id}</td>
-                  <td>{o.customer_name ?? "-"}</td>
-                  <td>{o.total_amount ? `${o.total_amount} ${o.currency}` : "-"}</td>
-                  <td>{o.status}</td>
-                  <td>{o.attempts}</td>
-                </tr>
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.h2}>Flows</h2>
+          </div>
+          {flows?.length ? (
+            <ul className={styles.flowGrid}>
+              {flows.map((f) => (
+                <li key={f.type} className={styles.flowRow}>
+                  <span className={styles.flowSlug}>{f.type}</span>
+                  <StatusBadge status={f.enabled ? "enabled" : "disabled"} />
+                </li>
               ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className={styles.empty}>No orders yet.</p>
-        )}
-      </section>
+            </ul>
+          ) : (
+            <p className={styles.empty}>No flows configured.</p>
+          )}
+        </section>
 
-      <section>
-        <h2 className={styles.h2}>Calls ({calls?.length ?? 0})</h2>
-        {calls?.length ? (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Direction</th>
-                <th>Flow</th>
-                <th>Status</th>
-                <th>Duration</th>
-                <th>When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {calls.slice(0, 20).map((c) => (
-                <tr key={c.id}>
-                  <td>{c.direction}</td>
-                  <td>{c.flow ?? "inbound_faq"}</td>
-                  <td>{c.status}</td>
-                  <td>{c.duration_sec != null ? `${c.duration_sec}s` : "-"}</td>
-                  <td>{new Date(c.created_at).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className={styles.empty}>No calls logged yet.</p>
-        )}
-      </section>
-    </main>
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.h2}>Orders</h2>
+            <span className={styles.count}>{orders?.length ?? 0}</span>
+          </div>
+          {orders?.length ? (
+            <div className={ui.tableWrap}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Attempts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map((o) => (
+                    <tr key={o.id}>
+                      <td className={ui.mono}>{o.external_order_id}</td>
+                      <td>{o.customer_name ?? "-"}</td>
+                      <td>{o.total_amount ? `${o.total_amount} ${o.currency}` : "-"}</td>
+                      <td>
+                        <StatusBadge status={o.status} />
+                      </td>
+                      <td className={ui.mono}>{o.attempts}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className={styles.empty}>
+              No orders yet.{" "}
+              <Link className={ui.link} href="/orders">
+                Add your first one
+              </Link>
+              .
+            </p>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.h2}>Calls</h2>
+            <span className={styles.count}>{calls?.length ?? 0}</span>
+          </div>
+          {calls?.length ? (
+            <div className={ui.tableWrap}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th>Direction</th>
+                    <th>Flow</th>
+                    <th>Status</th>
+                    <th>Duration</th>
+                    <th>When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {calls.slice(0, 20).map((c) => (
+                    <tr key={c.id}>
+                      <td>{c.direction}</td>
+                      <td className={ui.mono}>{c.flow ?? "inbound_faq"}</td>
+                      <td>{c.status}</td>
+                      <td className={ui.mono}>{c.duration_sec != null ? `${c.duration_sec}s` : "-"}</td>
+                      <td className={ui.dim}>{new Date(c.created_at).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className={styles.empty}>No calls logged yet.</p>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

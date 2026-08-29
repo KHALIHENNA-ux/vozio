@@ -53,15 +53,17 @@ Both frontends talk to the same backend. Different face, one brain.
    flows one by one, config-driven, toggleable per agent.
 3. **Phase 3 — Integration + frontends.** Shopify app + web dashboard, same
    backend. **Web dashboard first; correctness and security only.**
-4. **Phase 3.5 — Design Pass.** A bold, electric, modern redesign of the landing
-   page and the entire dashboard. This is a dedicated phase precisely so Phase 3
-   does not spend time on looks.
+4. **Phase 3.5 — Design Pass.** ✅ Done. A bold, electric, modern redesign of the
+   landing page and the entire dashboard, on a dark electric-violet identity.
+   This was a dedicated phase precisely so Phase 3 did not spend time on looks.
 5. **Phase 4 — Billing + polish.** Plans, minute bundles, usage metering, onboarding.
 
-**Styling rule for Phase 3:** plain CSS Modules, functional and unstyled-ish.
-Do NOT invest in visual polish — Phase 3.5 replaces all of it. Every hour spent
-on appearance before 3.5 is an hour thrown away. Priority is correctness and
-security.
+**Styling rule, from 3.5 onward:** the design system is the source of truth.
+Every colour, space, radius, shadow and type size is a token in
+`app/globals.css`; shared primitives (buttons, fields, cards, tables, status
+badges, topbar) live in `app/ui.module.css`. Build a new screen out of those,
+and add to them rather than hardcoding a one-off. Status is always shown as a
+label plus a dot shape as well as a colour, never colour alone.
 
 ## Non-negotiables
 
