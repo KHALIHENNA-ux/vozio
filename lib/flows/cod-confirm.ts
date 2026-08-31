@@ -8,7 +8,21 @@
  * the provisioned assistant on purpose.
  */
 
-export type OrderItem = { name: string; qty?: number };
+import {
+  describeItems,
+  formatAmount,
+  interpolate,
+  languageName,
+  pickLanguage,
+  type OrderItem,
+} from "./shared";
+
+/**
+ * Re-exported so every existing importer of this module keeps working: the
+ * helpers moved to shared.ts because wismo needs them too.
+ */
+export { describeItems, formatAmount, interpolate, pickLanguage };
+export type { OrderItem };
 
 export type CodConfirmConfig = {
   default_language: string;
@@ -42,48 +56,6 @@ export function withDefaults(config: Partial<CodConfirmConfig> | null): CodConfi
   };
 }
 
-const LANGUAGE_NAMES: Record<string, string> = {
-  ar: "Moroccan Darija",
-  fr: "French",
-  en: "English",
-};
-
-/**
- * Fills {{token}} placeholders. Vapi supports LiquidJS templating via
- * variableValues, but we render server-side instead: the exact string that will
- * be spoken is then visible in our logs and cannot depend on Vapi's escaping of
- * Arabic. Unknown tokens are dropped rather than left in place, because a
- * literal "{{customer_name}}" read aloud on a real call is worse than a gap.
- */
-export function interpolate(template: string, vars: Record<string, string>): string {
-  return template
-    .replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => vars[key] ?? "")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim();
-}
-
-/** "2 tajine, 1 mint tea" - spoken back to the customer for confirmation. */
-export function describeItems(items: OrderItem[] | null): string {
-  if (!items?.length) return "";
-  return items
-    .map((i) => (i.qty && i.qty > 1 ? `${i.qty} ${i.name}` : i.name))
-    .join(", ");
-}
-
-export function formatAmount(amount: number | string | null, currency: string): string {
-  if (amount === null || amount === undefined || amount === "") return "";
-  return `${amount} ${currency}`;
-}
-
-/** Picks the language the call opens in. Outbound has no first utterance to detect from. */
-export function pickLanguage(hint: string | null, config: CodConfirmConfig): string {
-  const available = Object.keys(config.disclosure_lines);
-  for (const candidate of [hint, config.default_language, "ar"]) {
-    if (candidate && available.includes(candidate)) return candidate;
-  }
-  return available[0] ?? "en";
-}
-
 export function buildSystemPrompt(params: {
   merchantName: string;
   customerName: string;
@@ -91,7 +63,7 @@ export function buildSystemPrompt(params: {
   amount: string;
   language: string;
 }): string {
-  const languageName = LANGUAGE_NAMES[params.language] ?? params.language;
+  const spokenLanguage = languageName(params.language);
   return `You are the voice assistant for ${params.merchantName}, calling a customer to confirm a cash-on-delivery order.
 
 You have ALREADY disclosed that you are an AI in your opening line. Do not repeat the disclosure unless the customer asks whether you are a robot or a person - then confirm plainly that you are an AI assistant.
@@ -103,7 +75,7 @@ THE ORDER (these are the only facts you have - never invent, change, or add to t
 
 YOUR ONE JOB: state the order once, briefly, then ask a single clear question - does the customer confirm this order, yes or no.
 
-LANGUAGE: you opened in ${languageName}. From the customer's first reply onward, speak whatever language they use - Moroccan Darija, French, or English - and follow their mix naturally if they code-switch mid-sentence. Do not force one language.
+LANGUAGE: you opened in ${spokenLanguage}. From the customer's first reply onward, speak whatever language they use - Moroccan Darija, French, or English - and follow their mix naturally if they code-switch mid-sentence. Do not force one language.
 
 STYLE: you are on a phone call. One or two short sentences per turn. No lists, no monologues. Warm, brief, human. Never pressure the customer, never argue, never try to sell.
 

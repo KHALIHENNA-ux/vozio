@@ -7,7 +7,10 @@
 -- disclosure_line is a pure-ASCII E'...' literal (\uXXXX escapes for Arabic):
 -- copy/pasting through browsers reorders raw RTL text and breaks the SQL, so
 -- the file must stay free of raw Arabic. Decodes to:
--- "Salam!" greeting in Arabic script + French + English disclosure.
+-- "Salam!" greeting in Arabic script + French + English AI disclosure, each
+-- followed by "this call is recorded" - every call stores a recording url, so
+-- the greeting has to say so (Law 09-08), exactly as the cod_confirm
+-- disclosure below always has.
 
 insert into merchants (id, name) values
   ('00000000-0000-0000-0000-000000000001', E'Caf\u00E9 Atlas (test)')
@@ -20,7 +23,7 @@ insert into agents (id, merchant_id, name, languages, voice_id, disclosure_line,
     E'Caf\u00E9 Atlas Reception',
     '{darija,french,english}',
     null,  -- ElevenLabs voice id: set during Vapi provisioning (step 3)
-    E'\u0633\u0644\u0627\u0645! \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F \u0635\u0648\u062A\u064A \u062F\u064A\u0627\u0644 Caf\u00E9 Atlas\u060C \u0648\u0643\u0646\u0647\u0636\u0631 \u0645\u0639\u0627\u0643 \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A. / Bonjour, je suis l''assistant vocal IA de Caf\u00E9 Atlas. / Hi, I''m the AI voice assistant for Caf\u00E9 Atlas.',
+    E'\u0633\u0644\u0627\u0645! \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F \u0635\u0648\u062A\u064A \u062F\u064A\u0627\u0644 Caf\u00E9 Atlas\u060C \u0648\u0643\u0646\u0647\u0636\u0631 \u0645\u0639\u0627\u0643 \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A. \u0647\u0627\u062F \u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0645\u0633\u062C\u0644\u0629. / Bonjour, je suis l''assistant vocal IA de Caf\u00E9 Atlas. Cet appel est enregistr\u00E9. / Hi, I''m the AI voice assistant for Caf\u00E9 Atlas. This call is recorded.',
     $${
       "hours": {
         "monday_to_friday": "08:00 - 22:00",
@@ -86,6 +89,37 @@ on conflict (agent_id, type) do update set
   config = excluded.config,
   updated_at = now();
 
+-- Phase 2 - wismo (inbound "where is my order") for the test agent.
+--
+-- Enabled here because this is the dogfooding merchant. provision_merchant()
+-- gives a real new merchant the same row DISABLED (migration 0007), so nobody
+-- starts reading order details to callers without deciding to.
+--
+-- No disclosure_lines: wismo is answered on the inbound number, and the caller
+-- has already heard the agent's own greeting - the AI disclosure and the
+-- recording notice are spoken there. A second disclosure would be one the
+-- caller hears twice.
+--
+-- Nothing in this config is spoken; it is all limits. The prompt and the
+-- vocabulary live in lib/flows/wismo.ts (code, not data) so they show up in
+-- diffs.
+insert into flows (id, agent_id, type, enabled, config) values (
+  '00000000-0000-0000-0000-000000000004',
+  '00000000-0000-0000-0000-000000000002',
+  'wismo',
+  true,
+  $${
+      "lookup_window_days": 90,
+      "max_matches": 3,
+      "require_name_verification": true,
+      "share_tracking_ref": true
+}$$::jsonb
+)
+on conflict (agent_id, type) do update set
+  enabled = excluded.enabled,
+  config = excluded.config,
+  updated_at = now();
+
 -- Phase 3 - defaults handed to a newly provisioned merchant's cod_confirm flow.
 -- Same three-beat disclosure as above, merchant-agnostic via {{merchant_name}}.
 insert into flow_defaults (type, config) values (
@@ -103,6 +137,18 @@ insert into flow_defaults (type, config) values (
             "fr": "Bonjour, je suis un assistant vocal \u00E0 intelligence artificielle qui vous appelle de la part de {{merchant_name}} au sujet de votre commande. Cet appel est enregistr\u00E9. Avez-vous un instant ?",
             "en": "Hello, this is an AI voice assistant calling on behalf of {{merchant_name}} about your order. This call is recorded. Do you have a moment?"
       }
+}$$::jsonb
+)
+on conflict (type) do update set config = excluded.config, updated_at = now();
+
+-- Phase 3 - defaults handed to a newly provisioned merchant's wismo flow.
+insert into flow_defaults (type, config) values (
+  'wismo',
+  $${
+      "lookup_window_days": 90,
+      "max_matches": 3,
+      "require_name_verification": true,
+      "share_tracking_ref": true
 }$$::jsonb
 )
 on conflict (type) do update set config = excluded.config, updated_at = now();

@@ -15,6 +15,18 @@ import { requireEnv } from "../lib/env";
 const SUPABASE_URL = requireEnv("SUPABASE_URL").replace(/\/$/, "");
 const SERVICE_KEY = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
 
+/**
+ * "had al-mokalama msajjla." - "this call is recorded", in Darija. Built from
+ * code points so this file stays pure ASCII: raw RTL text reorders when it is
+ * pasted through a browser, which is the same reason the seed and the
+ * migrations use escapes.
+ */
+const DARIJA_RECORDED = String.fromCharCode(
+  0x647, 0x627, 0x62f, 0x20,
+  0x627, 0x644, 0x645, 0x643, 0x627, 0x644, 0x645, 0x629, 0x20,
+  0x645, 0x633, 0x62c, 0x644, 0x629, 0x2e
+);
+
 let pass = 0;
 let fail = 0;
 function check(label: string, actual: unknown, expected: unknown) {
@@ -144,7 +156,31 @@ async function main() {
       true
     );
 
-    const flow = (await client.query(`select type, enabled, config from flows where agent_id = $1`, [agent.id])).rows[0];
+    // Every call is recorded (artifact.recordingUrl on the calls row), so the
+    // greeting has to say so - in all three languages it speaks.
+    check(
+      "disclosure line says the call is recorded, in Darija",
+      (agent?.disclosure_line ?? "").includes(DARIJA_RECORDED),
+      true
+    );
+    check(
+      "disclosure line says the call is recorded, in French",
+      (agent?.disclosure_line ?? "").includes("Cet appel est enregistr"),
+      true
+    );
+    check(
+      "disclosure line says the call is recorded, in English",
+      (agent?.disclosure_line ?? "").includes("This call is recorded."),
+      true
+    );
+
+    // Selected by type, not by row order: a merchant is provisioned with more
+    // than one flow now, and rows come back in whatever order Postgres likes.
+    const flows = (await client.query(`select type, enabled, config from flows where agent_id = $1`, [agent.id])).rows;
+    const flowOf = (type: string) => flows.find((f: { type: string }) => f.type === type);
+    check("both flows were created", flows.map((f: { type: string }) => f.type).sort(), ["cod_confirm", "wismo"]);
+
+    const flow = flowOf("cod_confirm");
     check("a cod_confirm flow was created", flow?.type, "cod_confirm");
     check("flow starts DISABLED (must not auto-arm calling)", flow?.enabled, false);
     check(
@@ -153,6 +189,14 @@ async function main() {
       ["ar", "en", "fr"]
     );
     check("flow config carries the attempt cap", flow?.config?.max_attempts, 3);
+
+    const wismo = flowOf("wismo");
+    check("a wismo flow was created", wismo?.type, "wismo");
+    // It phones nobody, but until the merchant decides, it must not read order
+    // details to whoever calls the number.
+    check("wismo starts DISABLED", wismo?.enabled, false);
+    check("wismo config carries the lookup window", wismo?.config?.lookup_window_days, 90);
+    check("wismo config requires name verification", wismo?.config?.require_name_verification, true);
 
     console.log("\n=== the new merchant is immediately usable through RLS ===");
     const visible = await asUser(users.fresh, `select count(*)::int as n from merchants`);

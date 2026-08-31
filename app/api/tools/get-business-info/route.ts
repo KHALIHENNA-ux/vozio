@@ -1,31 +1,7 @@
 import type { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyVapiSecret } from "@/lib/vapi-auth";
-
-// Vapi's tool-calls message delivers calls as { id, name, arguments } but some
-// payload versions use the OpenAI-style { id, function: { name, arguments } }.
-type RawToolCall = {
-  id: string;
-  name?: string;
-  arguments?: Record<string, unknown> | string;
-  function?: { name?: string; arguments?: Record<string, unknown> | string };
-};
-
-function normalize(call: RawToolCall) {
-  const name = call.name ?? call.function?.name ?? "";
-  const rawArgs = call.arguments ?? call.function?.arguments ?? {};
-  let args: Record<string, unknown> = {};
-  if (typeof rawArgs === "string") {
-    try {
-      args = JSON.parse(rawArgs);
-    } catch {
-      args = {};
-    }
-  } else {
-    args = rawArgs;
-  }
-  return { id: call.id, name, args };
-}
+import { normalize, type RawToolCall } from "@/lib/vapi-tools";
 
 export async function POST(request: NextRequest) {
   if (!verifyVapiSecret(request)) {

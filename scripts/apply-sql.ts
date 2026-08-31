@@ -60,6 +60,11 @@ async function main() {
       for (const [lang, line] of Object.entries(lines)) {
         console.log(`  ${lang}: ${line}`);
       }
+      // A flow that speaks no scripted line of its own - wismo inherits the
+      // agent's greeting - would otherwise print as an empty heading.
+      if (Object.keys(lines).length === 0) {
+        console.log(`  config: ${JSON.stringify(flow.config)}`);
+      }
     }
   } finally {
     await client.end();

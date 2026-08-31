@@ -41,16 +41,40 @@ Both frontends talk to the same backend. Different face, one brain.
 - `inbound_faq` — answers calls 24/7: hours, address, pricing, general Qs
 - `appointment` — books/reschedules; writes to calendar (regular merchants)
 - `cod_confirm` — outbound call to confirm COD orders; reduces RTO (e-com)
-- `wismo` — order-status lookup, inbound or outbound (e-com/dropshipping)
+- `wismo` — order-status lookup: inbound built, outbound later (e-com/dropshipping)
 - `cart_recovery` — outbound call for abandoned checkouts (e-com)
 - `after_call_summary` — cross-cutting: recap to merchant via WhatsApp/email
+
+### Inbound flows are compiled in; outbound flows are overridden per call
+
+An outbound flow (`cod_confirm`) owns the call it places, so it ships its whole
+personality — disclosure, prompt, tools — as `assistantOverrides` on
+`POST /call`. Its toggle takes effect immediately.
+
+An inbound flow (`wismo`) has no such moment: Vapi answers with whatever the
+assistant itself says, and an inbound call carries no overrides. So enabled
+inbound flows are COMPILED INTO the provisioned assistant by
+`scripts/provision-vapi.ts` — each contributes a prompt block and a tool. One
+number then answers FAQ and order questions on the same call.
+
+The consequence: **switching an inbound flow ON needs `npm run provision:vapi`**.
+Switching one OFF is immediate, because the tool route re-checks the flow row on
+every request. Never put an outbound flow's tool on the inbound assistant —
+`record_order_outcome` in the hands of a random caller settles someone's order.
+
+Identity on an inbound call is the hard part, and `app/api/tools/lookup-order`
+is the reference implementation: the caller's number comes from the Vapi payload
+and is never a model argument; a spoken order reference alone is not identity, so
+it is paired with the name on the order; and an unknown reference is answered
+exactly like a known one whose name has not been given yet, so the line cannot be
+used to discover which order numbers exist.
 
 ## Build order
 
 1. **Phase 1 — Engine.** ✅ Done. One inbound call end-to-end: Vapi number →
    Claude → one tool → TTS reply → logged in Supabase.
-2. **Phase 2 — Services.** ✅ `cod_confirm` done and verified. Add remaining
-   flows one by one, config-driven, toggleable per agent.
+2. **Phase 2 — Services.** ✅ `cod_confirm` (outbound) and `wismo` (inbound)
+   done. Add the remaining flows one by one, config-driven, toggleable per agent.
 3. **Phase 3 — Integration + frontends.** Shopify app + web dashboard, same
    backend. **Web dashboard first; correctness and security only.**
 4. **Phase 3.5 — Design Pass.** ✅ Done. A bold, electric, modern redesign of the
@@ -69,11 +93,18 @@ label plus a dot shape as well as a colour, never colour alone.
 
 - **Pricing covers variable cost.** Monthly plan + minute bundle + usage overage.
   Never flat pricing — every call costs telephony + STT + TTS + LLM minutes.
-- **AI disclosure.** Every agent opens with a `disclosure_line` (EU AI Act, Aug 2026).
-  Baked into the flow, not an afterthought.
+- **AI disclosure, and the recording notice.** Every agent opens with a
+  `disclosure_line` (EU AI Act, Aug 2026), and because every call stores
+  `artifact.recordingUrl`, that line also says the call is recorded (Law 09-08).
+  Both are baked into the greeting, in all three languages, not an afterthought.
 - **Secrets.** Every provider key set in Netlify env vars before deploy; verify
   they load in production.
 - **STT quality is the whole game.** Benchmark Deepgram vs Soniox on real
   darija/code-switched recordings.
+- **Never raw Arabic in a SQL or TS file.** Store Darija as u-escapes in
+  `E'...'` literals (or build it from code points in TS): raw RTL text reorders
+  when pasted through a browser, and a corrupted greeting is spoken to every
+  caller. `npm run db:apply` prints the stored text back — read it before
+  trusting it.
 - **Provider API shapes change often.** Check current official Vapi/Deepgram/
   ElevenLabs docs for exact field names before writing integration code.

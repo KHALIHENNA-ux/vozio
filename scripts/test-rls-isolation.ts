@@ -274,8 +274,14 @@ async function main() {
       1
     );
     check(
+      // Scoped to one flow type: a merchant is provisioned with several flow
+      // rows now, and this is a check on the policy, not on how many exist.
       "A can update its own flow config",
-      (await asUser(users.a, `update flows set enabled = true where agent_id = $1`, [AGENT_A])).rowCount,
+      (
+        await asUser(users.a, `update flows set enabled = true where agent_id = $1 and type = 'cod_confirm'`, [
+          AGENT_A,
+        ])
+      ).rowCount,
       1
     );
 

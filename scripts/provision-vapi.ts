@@ -9,6 +9,16 @@
  * merchant) and builds the assistant config from it. Field names verified
  * against Vapi's OpenAPI spec (api.vapi.ai/api-json), Aug 2026.
  *
+ * It also COMPILES THE ENABLED INBOUND FLOWS into the assistant. An inbound call
+ * carries no assistantOverrides - Vapi answers it with whatever the assistant
+ * itself says - so an inbound flow cannot be switched on per call the way
+ * cod_confirm is. Instead each enabled flow contributes a block to the system
+ * prompt and a tool to the tool list, right here. The consequence to know:
+ * toggling an inbound flow in the flows table takes effect on the next
+ * provision:vapi run, not immediately. (The tool route re-checks the toggle at
+ * request time, so a flow switched OFF stops answering straight away; it is
+ * switching one ON that needs the re-provision.)
+ *
  * BYOK note: provider keys cannot be set via the public API — add them once in
  * the Vapi dashboard under Provider Keys. Vapi then uses YOUR keys instead of
  * charging pass-through. Anthropic + ElevenLabs keys are expected there.
@@ -17,6 +27,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { requireEnv } from "../lib/env";
+import { buildWismoPromptBlock, buildWismoTool } from "../lib/flows/wismo";
 
 const VAPI_BASE = "https://api.vapi.ai";
 
@@ -99,6 +110,16 @@ async function main() {
   if (error || !agent) {
     throw new Error(`Could not load agent ${agentId}: ${error?.message}`);
   }
+
+  // The flow toggles. Only inbound flows matter here: cod_confirm dials out and
+  // ships its own prompt and tool as assistantOverrides, so it is deliberately
+  // NOT compiled in - putting record_order_outcome on the inbound assistant
+  // would hand a random caller a tool that settles someone's order.
+  const { data: flowRows } = await supabase
+    .from("flows")
+    .select("type, enabled")
+    .eq("agent_id", agent.id);
+  const wismoEnabled = Boolean(flowRows?.find((f) => f.type === "wismo")?.enabled);
   const merchant = agent.merchants as unknown as { name: string } | null;
   const businessName = (merchant?.name ?? agent.name).replace(/\s*\(test\)$/, "");
 
@@ -122,6 +143,36 @@ async function main() {
 
   const secretHeaders = { "x-vapi-secret": webhookSecret };
 
+  const businessInfoTool = {
+    type: "function",
+    async: false,
+    function: {
+      name: "get_business_info",
+      description:
+        "Look up the business's real info: opening hours, address, phone, services, pricing. Call this whenever the caller asks anything factual about the business. Never guess.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+    server: {
+      url: `${backendBase}/api/tools/get-business-info?agent_id=${agent.id}`,
+      headers: secretHeaders,
+      timeoutSeconds: 10,
+    },
+  };
+
+  // One assistant, one prompt, one tool list - assembled from whatever inbound
+  // flows this agent has switched on. A caller can ask an FAQ question and an
+  // order question in the same breath, which is the whole point of doing it
+  // this way rather than standing up a second assistant per service.
+  // buildWismoPromptBlock() opens with its own blank line, so it appends cleanly.
+  const systemPrompt = wismoEnabled
+    ? SYSTEM_PROMPT(businessName) + buildWismoPromptBlock()
+    : SYSTEM_PROMPT(businessName);
+  const tools = wismoEnabled
+    ? [businessInfoTool, buildWismoTool({ backendBase, agentId: agent.id, webhookSecret })]
+    : [businessInfoTool];
+
+  console.log(`Inbound flows: inbound_faq${wismoEnabled ? ", wismo" : ""}`);
+
   const assistantConfig = {
     name: `Vozio — ${agent.name}`,
     firstMessage: agent.disclosure_line ?? undefined,
@@ -133,24 +184,8 @@ async function main() {
       // Phone replies are one or two sentences; a tight cap keeps a rambling
       // completion from stretching time-to-first-word.
       maxTokens: 150,
-      messages: [{ role: "system", content: SYSTEM_PROMPT(businessName) }],
-      tools: [
-        {
-          type: "function",
-          async: false,
-          function: {
-            name: "get_business_info",
-            description:
-              "Look up the business's real info: opening hours, address, phone, services, pricing. Call this whenever the caller asks anything factual about the business. Never guess.",
-            parameters: { type: "object", properties: {}, required: [] },
-          },
-          server: {
-            url: `${backendBase}/api/tools/get-business-info?agent_id=${agent.id}`,
-            headers: secretHeaders,
-            timeoutSeconds: 10,
-          },
-        },
-      ],
+      messages: [{ role: "system", content: systemPrompt }],
+      tools,
     },
     voice: {
       provider: "11labs",

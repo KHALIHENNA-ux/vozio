@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyVapiSecret } from "@/lib/vapi-auth";
+import { normalize, type RawToolCall } from "@/lib/vapi-tools";
 
 /**
  * The authoritative half of the cod_confirm writeback.
@@ -11,29 +12,6 @@ import { verifyVapiSecret } from "@/lib/vapi-auth";
  * this never fires (no answer, voicemail, failure) and is conditional on
  * status = 'calling' so it can never overwrite what this wrote.
  */
-
-type RawToolCall = {
-  id: string;
-  name?: string;
-  arguments?: Record<string, unknown> | string;
-  function?: { name?: string; arguments?: Record<string, unknown> | string };
-};
-
-function normalize(call: RawToolCall) {
-  const name = call.name ?? call.function?.name ?? "";
-  const rawArgs = call.arguments ?? call.function?.arguments ?? {};
-  let args: Record<string, unknown> = {};
-  if (typeof rawArgs === "string") {
-    try {
-      args = JSON.parse(rawArgs);
-    } catch {
-      args = {};
-    }
-  } else {
-    args = rawArgs;
-  }
-  return { id: call.id, name, args };
-}
 
 const OUTCOME_TO_STATUS: Record<string, string> = {
   confirmed: "confirmed",
