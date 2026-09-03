@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { withDefaults, type CodConfirmConfig } from "@/lib/flows/cod-confirm";
 import { isWithinCallingHours, undiallableReason } from "@/lib/flows/cod-confirm-runner";
+import { canPlaceOutboundCall, planAllows } from "@/lib/billing/enforcement";
+import type { SubscriptionRow } from "@/lib/billing/subscription";
 import AppBar from "../components/AppBar";
 import StatusBadge from "../components/StatusBadge";
 import ui from "../ui.module.css";
@@ -70,7 +72,7 @@ export default async function OrdersPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: merchants }, { data: orders }, { data: flows }] = await Promise.all([
+  const [{ data: merchants }, { data: orders }, { data: flows }, { data: subscriptions }] = await Promise.all([
     supabase.from("merchants").select("id, name"),
     supabase
       .from("orders_sync")
@@ -79,10 +81,23 @@ export default async function OrdersPage({
       )
       .order("updated_at", { ascending: false }),
     supabase.from("flows").select("type, enabled, config").eq("type", "cod_confirm"),
+    supabase.from("subscriptions").select("merchant_id, plan_key, status, current_period_end"),
   ]);
 
   const merchant = merchants?.[0];
   const flow = flows?.[0];
+  // The billing verdict, resolved exactly as lib/flows/cod-confirm-runner.ts
+  // resolves it, so a disabled button and a refused dial always give the same
+  // reason. Read through RLS: a merchant sees only their own subscription row.
+  const subscription = (subscriptions?.[0] as SubscriptionRow | undefined) ?? null;
+  const entitlement = planAllows(subscription, "cod_confirm");
+  const standing = canPlaceOutboundCall(subscription);
+  const billingBlock = !entitlement.allowed
+    ? entitlement.reason
+    : !standing.allowed
+      ? standing.reason
+      : null;
+
   const config: CodConfirmConfig = withDefaults((flow?.config ?? null) as Partial<CodConfirmConfig>);
   const hours = isWithinCallingHours(config);
 
@@ -185,7 +200,7 @@ export default async function OrdersPage({
               </thead>
               <tbody>
                 {rows.map((order) => {
-                  const blocked = flowBlocked ?? undiallableReason(order, config);
+                  const blocked = flowBlocked ?? undiallableReason(order, config, billingBlock);
                   const note = order.callback_note ?? order.outcome_reason;
                   return (
                     <tr key={order.id} className={ATTENTION.includes(order.status) ? styles.hot : ""}>

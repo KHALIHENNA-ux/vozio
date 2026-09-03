@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyVapiSecret } from "@/lib/vapi-auth";
+import { billableMinutes, reportCallUsage } from "@/lib/billing/usage";
+import { billingConfigured } from "@/lib/billing/stripe";
 
 /**
  * Vapi end-of-call reports, for both directions.
@@ -63,6 +65,37 @@ function mapOrderFallback(endedReason: string | undefined): {
   return { status: "no_answer", reason: `${r} - no outcome recorded` };
 }
 
+/**
+ * Reports one call's minutes to Stripe, swallowing every failure.
+ *
+ * Nothing here can break call logging. A missing subscription (a merchant on no
+ * plan), an unconfigured Stripe, or a Stripe outage all end the same way: the
+ * call row keeps its billable_minutes, metered_at stays null, and the catch-up
+ * sweep reports it later - Stripe accepts meter events up to 35 days old.
+ */
+async function meterCall(
+  supabase: ReturnType<typeof supabaseAdmin>,
+  call: { id: string; merchant_id: string | null; created_at: string | null; billable_minutes: number | null; metered_at: string | null }
+) {
+  try {
+    if (!billingConfigured() || !call.merchant_id) return;
+
+    const { data: subscription } = await supabase
+      .from("subscriptions")
+      .select("stripe_customer_id")
+      .eq("merchant_id", call.merchant_id)
+      .maybeSingle();
+    if (!subscription?.stripe_customer_id) return;
+
+    const result = await reportCallUsage(supabase, call, subscription.stripe_customer_id);
+    if (result.reported) {
+      console.log(`usage: call=${call.id} minutes=${call.billable_minutes} reported`);
+    }
+  } catch (err) {
+    console.error("usage reporting failed (call log is unaffected)", call.id, String(err).slice(0, 200));
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (!verifyVapiSecret(request)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -122,6 +155,9 @@ export async function POST(request: NextRequest) {
       : (message.phoneNumber?.number ?? call.phoneNumber?.number ?? null),
     status: mapCallStatus(endedReason),
     duration_sec: durationSec,
+    // Priced here, once, from the same rule the pricing page states: a
+    // connected call rounds up to the minute, an unanswered one is free.
+    billable_minutes: billableMinutes(mapCallStatus(endedReason), durationSec),
     recording_url: artifact.recordingUrl ?? null,
     transcript: {
       text: artifact.transcript ?? null,
@@ -135,13 +171,18 @@ export async function POST(request: NextRequest) {
   const { data: inserted, error } = await supabase
     .from("calls")
     .insert(row)
-    .select("id")
+    .select("id, merchant_id, created_at, billable_minutes, metered_at")
     .single();
   if (error) {
     console.error("failed to log call", error);
     // 500 so Vapi retries - we don't want to silently drop call logs.
     return Response.json({ error: "failed to log call" }, { status: 500 });
   }
+
+  // Usage, reported to Stripe. AFTER the call row is safely written, and
+  // deliberately unable to fail the request: a billing outage must never cost us
+  // a call log, and scripts/meter-usage.ts sweeps up anything missed.
+  await meterCall(supabase, inserted);
 
   if (flow === "cod_confirm" && orderId) {
     const fallback = mapOrderFallback(endedReason);

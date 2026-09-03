@@ -1,0 +1,213 @@
+/* Billing - built on the tokens and primitives, like every other screen. */
+
+.shell {
+  min-height: 100dvh;
+}
+
+.wrap {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: var(--s6) var(--s5) var(--s8);
+  display: grid;
+  gap: var(--s5);
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+}
+
+.title {
+  margin-top: var(--s2);
+  font-family: var(--font-display);
+  font-size: var(--t-2xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.panel {
+  display: grid;
+  gap: var(--s4);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+}
+
+.panelTitle {
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* --- Current plan -------------------------------------------------------- */
+
+.planLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.planName {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  font-weight: 600;
+}
+
+.planPrice {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+.facts {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.fact {
+  display: grid;
+  gap: var(--s1);
+}
+
+.factName {
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.factValue {
+  font-size: var(--t-md);
+}
+
+.inlineAlert {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.empty {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.pricingLink {
+  justify-self: start;
+  font-size: var(--t-sm);
+}
+
+/* --- Usage --------------------------------------------------------------- */
+
+.usageLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+}
+
+.usageBig {
+  font-family: var(--font-display);
+  font-size: var(--t-3xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1;
+}
+
+.usageOf {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+.meter {
+  height: 0.6rem;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--grad-brand);
+  transition: width var(--med) var(--ease);
+}
+
+/* Full bundle: amber, and the written percentage beside it already says so -
+   the colour is never carrying the meaning alone. */
+.meterFull {
+  background: linear-gradient(135deg, var(--st-no-answer), var(--st-failed));
+}
+
+/* --- Plan grid ----------------------------------------------------------- */
+
+.planGrid {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.planCard {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+}
+
+.planCurrent {
+  border-color: var(--line-strong);
+  background: var(--grad-brand-soft), var(--surface);
+}
+
+.planCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.planCardName {
+  font-family: var(--font-display);
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.planCardPrice {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.per {
+  color: var(--faint);
+  font-size: var(--t-sm);
+  font-weight: 400;
+}
+
+.planCardMinutes {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+.planCta {
+  margin-top: var(--s3);
+}

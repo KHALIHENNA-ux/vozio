@@ -28,6 +28,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { requireEnv } from "../lib/env";
 import { buildWismoPromptBlock, buildWismoTool } from "../lib/flows/wismo";
+import { planAllowsFlow, type PlanKey } from "../lib/billing/plans";
 
 const VAPI_BASE = "https://api.vapi.ai";
 
@@ -119,7 +120,29 @@ async function main() {
     .from("flows")
     .select("type, enabled")
     .eq("agent_id", agent.id);
-  const wismoEnabled = Boolean(flowRows?.find((f) => f.type === "wismo")?.enabled);
+
+  // Plan entitlement, applied where the flow is actually compiled in. A flow row
+  // can be enabled in the database - by a seed, by hand, or by a plan that has
+  // since been downgraded - and this is the last gate before it reaches a live
+  // assistant. Starter includes cod_confirm only, so wismo does not get built
+  // into the prompt no matter what the flow row says.
+  const { data: subscription } = await supabase
+    .from("subscriptions")
+    .select("plan_key")
+    .eq("merchant_id", agent.merchant_id)
+    .maybeSingle();
+  const planKey = (subscription?.plan_key ?? null) as PlanKey | null;
+
+  const wismoRowEnabled = Boolean(flowRows?.find((f) => f.type === "wismo")?.enabled);
+  // No plan at all means not yet subscribed, not "restricted to Starter" - see
+  // planAllows() in lib/billing/enforcement.ts for why that distinction matters.
+  const wismoEntitled = planKey === null || planAllowsFlow(planKey, "wismo");
+  const wismoEnabled = wismoRowEnabled && wismoEntitled;
+  if (wismoRowEnabled && !wismoEntitled) {
+    console.log(
+      `wismo is enabled in the database but the ${planKey ?? "current"} plan does not include it - not compiling it in.`
+    );
+  }
   const merchant = agent.merchants as unknown as { name: string } | null;
   const businessName = (merchant?.name ?? agent.name).replace(/\s*\(test\)$/, "");
 

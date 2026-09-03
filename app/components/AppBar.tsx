@@ -12,10 +12,10 @@ export default function AppBar({
   current,
   children,
 }: {
-  current: "dashboard" | "orders";
+  current: "dashboard" | "orders" | "billing";
   children?: ReactNode;
 }) {
-  const link = (page: "dashboard" | "orders") =>
+  const link = (page: "dashboard" | "orders" | "billing") =>
     current === page ? `${ui.navLink} ${ui.navLinkOn}` : ui.navLink;
 
   return (
@@ -38,6 +38,13 @@ export default function AppBar({
           aria-current={current === "orders" ? "page" : undefined}
         >
           Orders
+        </Link>
+        <Link
+          className={link("billing")}
+          href="/billing"
+          aria-current={current === "billing" ? "page" : undefined}
+        >
+          Billing
         </Link>
       </nav>
 

@@ -15,7 +15,10 @@
     "confirm:user": "tsx --env-file=.env.local scripts/confirm-user.ts",
     "create:user": "tsx --env-file=.env.local scripts/create-user.ts",
     "test:orders": "tsx --env-file=.env.local scripts/test-orders-screen.ts",
-    "test:wismo": "tsx --env-file=.env.local scripts/test-wismo.ts"
+    "test:wismo": "tsx --env-file=.env.local scripts/test-wismo.ts",
+    "setup:stripe": "tsx --env-file=.env.local scripts/setup-stripe.ts",
+    "meter:usage": "tsx --env-file=.env.local scripts/meter-usage.ts",
+    "test:billing": "tsx --env-file=.env.local scripts/test-billing.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
@@ -23,7 +26,8 @@
     "next": "16.3.1",
     "pg": "^8.23.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "stripe": "^22.6.0"
   },
   "devDependencies": {
     "@types/node": "^20",

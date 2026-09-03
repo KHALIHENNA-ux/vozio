@@ -15,7 +15,7 @@ import { createServerClient } from "@supabase/ssr";
 // Signed-in-only areas. /api is absent on purpose - it is excluded from the
 // matcher below, and those routes authenticate themselves (the Vapi secret for
 // machine callers, the session for /api/orders and /api/recordings).
-const PROTECTED = ["/dashboard", "/orders"];
+const PROTECTED = ["/dashboard", "/orders", "/billing"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

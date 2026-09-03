@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { vapiFetch } from "../vapi";
+import { canPlaceOutboundCall, planAllows } from "../billing/enforcement";
+import { subscriptionForMerchant } from "../billing/subscription";
 import {
   buildAssistantOverrides,
   withDefaults,
@@ -48,6 +50,14 @@ export type CodConfirmContext = {
   agentId: string;
   merchantId: string;
   merchantName: string;
+  /**
+   * Why billing forbids dialling right now, or null when it does not.
+   *
+   * Resolved when the context loads rather than at the dial, so the dashboard
+   * can render the reason next to a disabled Call button using exactly the
+   * string the dial itself would refuse with.
+   */
+  billingBlock: string | null;
   config: CodConfirmConfig;
   backendBase: string;
   webhookSecret: string;
@@ -123,11 +133,29 @@ export async function loadCodConfirmContext(
     };
   }
 
+  // BILLING. Two separate questions, and they fail differently:
+  //   - plan entitlement: does this plan include cod_confirm at all? Applies
+  //     whether or not enforcement is on - a Starter merchant does not get
+  //     Growth's feature set because a flag is off.
+  //   - payment standing: is the subscription paid up? Returns allowed:true
+  //     whenever BILLING_ENFORCEMENT is off, which is the default.
+  // Neither can touch inbound. This is the outbound dialler; inbound answering
+  // has no gate anywhere in the codebase, by design.
+  const subscription = await subscriptionForMerchant(supabase, agent.merchant_id);
+  const entitlement = planAllows(subscription, "cod_confirm");
+  const standing = canPlaceOutboundCall(subscription);
+  const billingBlock = !entitlement.allowed
+    ? entitlement.reason
+    : !standing.allowed
+      ? standing.reason
+      : null;
+
   return {
     ctx: {
       agentId: agent.id,
       merchantId: agent.merchant_id,
       merchantName,
+      billingBlock,
       config: withDefaults(flow.config as Partial<CodConfirmConfig>),
       backendBase,
       webhookSecret,
@@ -147,8 +175,11 @@ export async function loadCodConfirmContext(
  */
 export function undiallableReason(
   order: Pick<DiallableOrder, "status" | "attempts" | "customer_phone">,
-  config: CodConfirmConfig
+  config: CodConfirmConfig,
+  billingBlock: string | null = null
 ): string | null {
+  // Billing first: it is the reason least likely to be guessed from the row.
+  if (billingBlock) return billingBlock;
   if (order.status === "calling") return "a call is in progress";
   if (!DIALLABLE.includes(order.status)) return `already ${order.status}`;
   if (order.attempts >= config.max_attempts) {
@@ -184,7 +215,7 @@ export async function placeCodConfirmCall(
 ): Promise<PlaceCallResult> {
   const base = { external_order_id: order.external_order_id, order_id: order.id };
 
-  const blocked = undiallableReason(order, ctx.config);
+  const blocked = undiallableReason(order, ctx.config, ctx.billingBlock);
   if (blocked) return { ...base, status: "skipped", reason: blocked };
 
   const overrides = buildAssistantOverrides({

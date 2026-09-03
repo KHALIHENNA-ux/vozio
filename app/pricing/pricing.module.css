@@ -1,0 +1,256 @@
+/* Pricing - built from the tokens in globals.css and the primitives in
+   ui.module.css. Nothing here invents a colour, radius or space value. */
+
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+/* --- Hero ---------------------------------------------------------------- */
+
+.hero {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: var(--s8) var(--s5) var(--s6);
+  text-align: center;
+}
+
+.title {
+  margin-top: var(--s3);
+  font-family: var(--font-display);
+  font-size: var(--t-3xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.08;
+}
+
+.grad {
+  background: var(--grad-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.sub {
+  margin: var(--s4) auto 0;
+  max-width: 34rem;
+  color: var(--muted);
+  font-size: var(--t-md);
+  line-height: 1.6;
+}
+
+/* --- Tiers --------------------------------------------------------------- */
+
+.tiers {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: var(--s5);
+  /* The popular card lifts; the grid stretches so all three still line up. */
+  align-items: stretch;
+}
+
+.tier {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s5);
+  position: relative;
+}
+
+/* Growth: the one card carrying brand weight, so the eye lands somewhere. */
+.tierPopular {
+  border-color: var(--line-strong);
+  background:
+    var(--grad-brand-soft),
+    var(--surface);
+  box-shadow: var(--shadow-lift), var(--glow-soft);
+}
+
+.popular {
+  position: absolute;
+  top: calc(-1 * var(--s3));
+  left: var(--s5);
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--r-full);
+  background: var(--grad-brand);
+  color: var(--on-violet);
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.tierName {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.tierBlurb {
+  margin-top: var(--s1);
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
+.amount {
+  font-family: var(--font-display);
+  font-size: var(--t-2xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.per {
+  color: var(--faint);
+  font-size: var(--t-sm);
+}
+
+.included {
+  margin-top: var(--s2);
+  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+.included strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cta {
+  margin-top: var(--s4);
+}
+
+.features {
+  list-style: none;
+  margin-top: var(--s4);
+  display: grid;
+  gap: var(--s3);
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s3);
+  align-items: start;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* A tick drawn in CSS: no icon font, no asset, and it still reads in
+   greyscale because it is a shape rather than a colour. */
+.tick {
+  width: 0.5rem;
+  height: 0.85rem;
+  margin-top: 0.15rem;
+  border-right: 2px solid var(--signal);
+  border-bottom: 2px solid var(--signal);
+  transform: rotate(45deg);
+}
+
+/* --- Terms --------------------------------------------------------------- */
+
+.terms {
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: var(--s6) var(--s5);
+}
+
+.termsTitle {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  text-align: center;
+}
+
+.termsGrid {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  margin-top: var(--s5);
+}
+
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.termName {
+  font-weight: 600;
+  font-size: var(--t-sm);
+}
+
+.termBody {
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: 1.6;
+}
+
+.note {
+  margin-top: var(--s5);
+  text-align: center;
+  color: var(--faint);
+  font-size: var(--t-sm);
+  line-height: 1.6;
+}
+
+/* --- Close --------------------------------------------------------------- */
+
+.close {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--s6) var(--s5) var(--s8);
+  text-align: center;
+}
+
+.closeTitle {
+  font-family: var(--font-display);
+  font-size: var(--t-2xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+
+.close .sub {
+  margin-bottom: var(--s5);
+}
+
+.footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  padding: var(--s5);
+  border-top: 1px solid var(--line);
+}

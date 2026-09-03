@@ -148,6 +148,7 @@ export default function Home() {
           <a href="#flows">Flows</a>
           <a href="#languages">Languages</a>
           <a href="#how">How it works</a>
+          <Link href="/pricing">Pricing</Link>
         </nav>
 
         <div className={ui.topbarActions}>
